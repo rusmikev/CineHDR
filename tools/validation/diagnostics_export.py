@@ -260,9 +260,17 @@ class DiagnosticsExporter:
         if snapshot is None:
             failure_reasons.append("snapshot_missing: video output diagnostics snapshot could not be collected")
         else:
+            requested_session = snapshot.renderer.get("Requested this session")
             active_api = snapshot.renderer.get("Active API")
-            if active_api != "opengl-next":
-                failure_reasons.append(f"backend_fallback: active API is '{active_api}', expected 'opengl-next'")
+            expected_active = (
+                ("opengl",)
+                if requested_session == "legacy"
+                else ("gpu-next", "opengl-next")
+            )
+            if active_api not in expected_active:
+                failure_reasons.append(
+                    f"backend_fallback: active API is '{active_api}', expected '{expected_active[0]}'"
+                )
 
             session_status = snapshot.renderer.get("Session status")
             if session_status != "active":

@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart TD
-    subgraph MPV ["libmpv (vo=libmpv / Render API: opengl | opengl-next)"]
+    subgraph MPV ["libmpv (vo=libmpv / Render API: opengl, renderer: gpu | gpu-next)"]
         Stream["Видеопоток (PQ / HLG / SDR / WCG-SDR / DoVi)"]
         Controller["HdrController (target-trc, target-prim, target-peak, CommittedOutputState)"]
         MPVRender["MpvRenderContext.render(opengl_fbo, depth=16|8)"]
@@ -63,7 +63,7 @@ flowchart TD
    проходит по базовому PQ-слою (при этом CineHDR не читает
    `dv_bl_signal_compatibility_id`, поэтому диагностика не утверждает
    HDR10-совместимость для каждого P8). Реконструкция enhancement-layer/FEL
-   Profile 7 не поддерживается ни в `opengl`, ни в `opengl-next`.
+   Profile 7 не поддерживается ни в `gpu` (`opengl`), ни в `gpu-next`.
 2. **Пользовательский режим (`hdr-mode`):**
    - `force-sdr` → всегда SDR (`GL_RGBA8`, `Gdk.ColorState.get_srgb()`, `target-trc=auto`, `target-prim=auto`, `target-peak=auto`);
    - `force-hdr` → при наличии базовой системной поддержки (`check_hdr_support()`) принудительно включает HDR-конвейер (используется пользователем осознанно, а также в L3p-проверках);
@@ -85,7 +85,7 @@ flowchart TD
 | **§4.2 Чистый `do_snapshot`** | `src/video_widget.py:do_snapshot`. Выполняет только `snapshot.append_texture(self.current_texture, rect)`. Рендер кадра mpv и GL-вызовы происходят исключительно в idle-обработчике `_render_pending_frame`, планируемом из `mpv_ctx.update_cb`. |
 | **§4.3 Горячий путь без системных запросов** | `src/video_widget.py:_render_pending_frame`. Не вызывает `check_hdr_support()`, Wayland roundtrip или чтение свойств mpv (кроме `mpv_ctx.update()` и однократного `media_frame_evidence` до первого медиа-кадра). Использует атомарный снимок `hdr_controller.committed_output_state` и кэшированные при `realize`/`size-allocate`/`enter-monitor` масштаб и габариты монитора. |
 | **§4.5 Порядок завершения libmpv** | `src/window.py` (`do_close_request`) → `src/video_widget.py` (`shutdown_render_context`). Строгий порядок: отключение `update_cb` → `area.make_current()` → `mpv_ctx.free()` → `fbo_pool.release_all()` → `mpv.quit()` / `wait_for_shutdown()`. |
-| **§4.6 Неизменяемость backend на сессию** | `src/render_backend.py` (`ProcessRenderSelection`). Выбор `legacy` (`opengl`) или `gpu-next` (`opengl-next`) фиксируется один раз при старте процесса; fallback с `gpu-next` на `legacy` разрешён только при первичном создании контекста в `_on_realize`. |
+| **§4.6 Неизменяемость backend на сессию** | `src/render_backend.py` (`ProcessRenderSelection`). Выбор `legacy` (`MPV_RENDER_RENDERER_GPU = "gpu"`, активный идентификатор `"opengl"`) или `gpu-next` (`MPV_RENDER_RENDERER_GPU_NEXT = "gpu-next"` поверх `MPV_RENDER_API_TYPE_OPENGL`) фиксируется один раз при старте процесса; fallback с `gpu-next` на `legacy` разрешён только при первичном создании контекста в `_on_realize`. |
 | **§5.2, ADR-0007 Републикация на паузе и эпохи** | `src/hdr_controller.py` + `src/video_widget.py`. Каждое изменение целевого состояния вывода увеличивает `CommittedOutputState.epoch`. Во время переконфигурации свойств mpv (`is_publication_pending`) публикация промежуточных кадров подавляется; после коммита новой эпохи виджет вызывает `_schedule_render(force_redraw=True)`, чтобы перерисовать даже поставленный на паузу кадр в новый формат FBO (`GL_RGBA16F` ↔ `GL_RGBA8`) и новый `Gdk.ColorState`. |
 | **Фиксация `target-prim=bt.2020` и конвертация HLG → PQ** | `src/hdr_controller.py:apply_hdr_settings`. В режиме HDR текстура всегда помечается `Gdk.ColorState.get_rec2100_pq()` (BT.2020 + ST.2084 PQ). Поэтому для любого HDR-потока (как HDR10, так и HLG) в mpv устанавливаются `target-prim=bt.2020` и `target-trc=pq` (mpv преобразует HLG в PQ до записи в `GL_RGBA16F` FBO). |
 | **Политика `target-peak` (P1.6 / ADR-0007)** | `src/hdr_controller.py`. По умолчанию в `Auto` передаётся `target-peak=auto` (pass-through без клиентского клиппинга под угаданный пик); ручные пресеты (например, `400`, `600`, `1000` нит) применяются явно по выбору пользователя. |

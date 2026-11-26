@@ -76,6 +76,7 @@ def _accepted_libplacebo_versions(version: str) -> frozenset[str]:
 
 
 PUBLICATION_MPV_VERSION = "mpv v0.41.0-dev-g97179bce7"
+PUBLICATION_OFFICIAL_MPV_REVISION = "g09cf7a11f"
 PUBLICATION_LEGACY_MPV_VERSION = "mpv v0.41.0-dirty"
 PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS = frozenset(
     {
@@ -96,7 +97,19 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HOST_LIBMPV_DIR = REPO_ROOT.parent / "mpv-gpu-next-prefix" / "lib64"
 FLATPAK_LIBMPV_DIR = Path("/app/lib")
 PUBLICATION_LIBMPV_PREFIX_SUFFIX = "/mpv-gpu-next-prefix/lib64/"
-PUBLICATION_LIBMPV_BASENAMES = ("libmpv.so.2", "libmpv.so.2.5.0")
+PUBLICATION_LIBMPV_BASENAMES = (
+    "libmpv.so.2",
+    "libmpv.so.2.5.0",
+    "libmpv.so.2.7.0",
+)
+
+
+def _is_official_gpu_next_mpv_version(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and value.startswith("mpv v0.42.")
+        and PUBLICATION_OFFICIAL_MPV_REVISION in value
+    )
 
 
 def is_verified_flatpak_container(
@@ -1308,7 +1321,7 @@ def evaluate_validation(
 ) -> tuple[str, tuple[str, ...]]:
     """Turn measured facts into a conservative PASS/WARN/FAIL summary."""
     warnings: list[str] = []
-    if active_api != "opengl-next":
+    if active_api not in ("gpu-next", "opengl-next"):
         return "FAIL", ("GPU Next was not the active renderer",)
     if session_status != "active":
         return "FAIL", (f"renderer session ended as {session_status}",)
@@ -1343,9 +1356,9 @@ def evaluate_validation(
 
 
 def publication_expected_api(expected_backend: str) -> str:
-    """Map the startup-only publication backend choice to libmpv's API."""
+    """Map the startup-only publication backend choice to libmpv's active identity."""
     try:
-        return {"legacy": "opengl", "gpu-next": "opengl-next"}[expected_backend]
+        return {"legacy": "opengl", "gpu-next": "gpu-next"}[expected_backend]
     except KeyError as error:
         raise ValueError(f"unsupported publication backend: {expected_backend!r}") from error
 
@@ -1504,8 +1517,8 @@ def publication_runtime_errors(
                 else FLATPAK_LIBMPV_DIR.resolve()
             )
             valid_container_paths = {
-                (base_flatpak_dir / "libmpv.so.2").resolve(),
-                (base_flatpak_dir / "libmpv.so.2.5.0").resolve(),
+                (base_flatpak_dir / name).resolve()
+                for name in PUBLICATION_LIBMPV_BASENAMES
             }
             if resolved not in valid_container_paths:
                 errors.append("libmpv was not loaded from the pinned GPU Next prefix")
@@ -1516,17 +1529,21 @@ def publication_runtime_errors(
                 else HOST_LIBMPV_DIR.resolve()
             )
             valid_host_paths = {
-                (base_dir / "libmpv.so.2").resolve(),
-                (base_dir / "libmpv.so.2.5.0").resolve(),
+                (base_dir / name).resolve()
+                for name in PUBLICATION_LIBMPV_BASENAMES
             }
             if resolved not in valid_host_paths:
                 errors.append("libmpv was not loaded from the pinned GPU Next prefix")
 
+    mpv_ver = runtime.get("mpv_version")
     if expected_api == "opengl":
-        if runtime.get("mpv_version") not in PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS:
+        if (
+            mpv_ver not in PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS
+            and not _is_official_gpu_next_mpv_version(mpv_ver)
+        ):
             errors.append("mpv runtime identity was not the accepted v0.41.0 build")
-    elif runtime.get("mpv_version") != PUBLICATION_MPV_VERSION:
-        errors.append("mpv runtime identity was not the accepted g97179bce7 build")
+    elif mpv_ver != PUBLICATION_MPV_VERSION and not _is_official_gpu_next_mpv_version(mpv_ver):
+        errors.append("mpv runtime identity was not the accepted g09cf7a11f build")
 
     if in_container:
         expected_placebo_version = PUBLICATION_LIBPLACEBO_VERSION
@@ -1811,7 +1828,7 @@ class GpuValidationSession:
             if config.mode == "gradient":
                 backend = config.expected_backend or os.environ.get("CINEHDR_RENDER_BACKEND", "legacy")
                 return publication_expected_api(backend)
-        return "opengl-next"
+        return "gpu-next"
 
     def _wait_until_ready(self):
         active_api, session_status = self._renderer_facts()
@@ -2583,7 +2600,7 @@ class GpuValidationSession:
             f"Render target: {getattr(self.video_area, 'render_target_format', 'unknown')} / {getattr(self.video_area, 'render_target_depth', 'unknown')}-bit",
             f"Published color state: {getattr(self.video_area, 'render_color_state', 'unknown')}",
             "GPU Next context creation: "
-            + ("PASS" if active_api == "opengl-next" else "FAIL"),
+            + ("PASS" if active_api in ("gpu-next", "opengl-next") else "FAIL"),
             "FBO complete/renderable: "
             + (
                 "PASS"

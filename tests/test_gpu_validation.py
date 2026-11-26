@@ -144,7 +144,7 @@ def pinned_publication_runtime(*, is_flatpak: bool | None = None, expected_api: 
     }
 
 
-def publication_metrics(signal: str, *, api: str = "opengl-next"):
+def publication_metrics(signal: str, *, api: str = "gpu-next"):
     is_hdr = signal == "hdr"
     return {
         "active_api": api,
@@ -405,7 +405,7 @@ class ValidationResultTests(unittest.TestCase):
 class PublicationEvidenceTests(unittest.TestCase):
     def test_backend_mapping_is_startup_only_and_closed(self):
         self.assertEqual(publication_expected_api("legacy"), "opengl")
-        self.assertEqual(publication_expected_api("gpu-next"), "opengl-next")
+        self.assertEqual(publication_expected_api("gpu-next"), "gpu-next")
         with self.assertRaises(ValueError):
             publication_expected_api("auto")
 
@@ -719,7 +719,7 @@ class PublicationEvidenceTests(unittest.TestCase):
                 publication_metrics("sdr"),
                 expected_index=0,
                 expected_signal="sdr",
-                expected_api="opengl-next",
+                expected_api="gpu-next",
                 expected_context_generation=4,
             ),
             (),
@@ -729,7 +729,7 @@ class PublicationEvidenceTests(unittest.TestCase):
                 publication_metrics("hdr"),
                 expected_index=1,
                 expected_signal="hdr",
-                expected_api="opengl-next",
+                expected_api="gpu-next",
                 expected_context_generation=4,
             ),
             (),
@@ -754,7 +754,7 @@ class PublicationEvidenceTests(unittest.TestCase):
             stale,
             expected_index=0,
             expected_signal="sdr",
-            expected_api="opengl-next",
+            expected_api="gpu-next",
             expected_context_generation=4,
         )
         self.assertTrue(any("active API" in error for error in errors))
@@ -796,6 +796,23 @@ class PublicationEvidenceTests(unittest.TestCase):
         flatpak_symlink["libmpv_path"] = "/app/lib/libmpv.so.2"
         errors_sym = publication_runtime_errors(flatpak_symlink, is_flatpak_context=True)
         self.assertEqual(errors_sym, ())
+
+        # Official API 2.7 Flatpak (/app/lib/libmpv.so.2.7.0 + v0.42.*-g09cf7a11f) -> ACCEPTED
+        official_runtime = pinned_publication_runtime(is_flatpak=True)
+        official_runtime["libmpv_path"] = "/app/lib/libmpv.so.2.7.0"
+        official_runtime["mpv_version"] = "mpv v0.42.0-dev-g09cf7a11f"
+        self.assertEqual(
+            publication_runtime_errors(
+                official_runtime, is_flatpak_context=True, expected_api="gpu-next"
+            ),
+            (),
+        )
+        self.assertEqual(
+            publication_runtime_errors(
+                official_runtime, is_flatpak_context=True, expected_api="opengl"
+            ),
+            (),
+        )
 
         # 2. Outside container context (on host): /app/lib/ is strictly REJECTED
         host_rejected_flatpak = pinned_publication_runtime(is_flatpak=False)
@@ -972,7 +989,7 @@ class PublicationEvidenceTests(unittest.TestCase):
             mode="publication", expected_backend="gpu-next"
         )
         session.video_area = SimpleNamespace(
-            render_backend_active="opengl-next",
+            render_backend_active="gpu-next",
             render_session_status="active",
         )
         session._publication_context_generation = 4
@@ -1018,7 +1035,7 @@ class PublicationEvidenceTests(unittest.TestCase):
     def test_pause_uses_the_settled_position_baseline(self):
         session = GpuValidationSession.__new__(GpuValidationSession)
         session.video_area = SimpleNamespace(
-            render_backend_active="opengl-next",
+            render_backend_active="gpu-next",
             render_session_status="active",
         )
         session._pending_before_position = 2625.0
@@ -1037,7 +1054,7 @@ class PublicationEvidenceTests(unittest.TestCase):
     def test_playback_jump_cannot_produce_a_false_pass(self):
         session = GpuValidationSession.__new__(GpuValidationSession)
         session.video_area = SimpleNamespace(
-            render_backend_active="opengl-next",
+            render_backend_active="gpu-next",
             render_session_status="active",
         )
         session._pending_before_position = 100.0
@@ -1057,7 +1074,7 @@ class PublicationEvidenceTests(unittest.TestCase):
     def test_ignored_resize_cannot_produce_a_clean_pass(self):
         session = GpuValidationSession.__new__(GpuValidationSession)
         session.video_area = SimpleNamespace(
-            render_backend_active="opengl-next",
+            render_backend_active="gpu-next",
             render_session_status="active",
         )
         session._pending_before_size = (1120, 630)
@@ -1558,7 +1575,7 @@ class TestPublicationFboPixelValidationPipeline(unittest.TestCase):
             is_publication_suppressed=False,
         )
         video_area = SimpleNamespace(
-            render_backend_active="opengl-next",
+            render_backend_active="gpu-next",
             render_session_status="active",
             render_target_format="GL_RGBA8",
             render_color_state="srgb",

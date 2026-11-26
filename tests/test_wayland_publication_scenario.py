@@ -1422,7 +1422,7 @@ pix_sha = hashlib.sha256(pix_text.encode("utf-8")).hexdigest()
 rep_text = make_publication_report(
     result="PASS",
     expected_backend=b_name,
-    active_api="opengl" if b_name == "legacy" else "opengl-next",
+    active_api="opengl" if b_name == "legacy" else "gpu-next",
     fbo_pixel_artifact=pix_path.name,
     fbo_pixel_sha=pix_sha,
     fbo_pixel_verified=True,
