@@ -136,7 +136,7 @@ python3 run_dev.py /path/to/video.mkv
 | [docs/TESTING.md](docs/TESTING.md) | Test matrix, evidence levels (L1–L4), evidence bundle format |
 | [docs/PLAN.md](docs/PLAN.md) | Release plan, decisions D1–D13, task status |
 | [docs/adr/](docs/adr/) | Architecture decision records |
-| [tools/validation/README.md](tools/validation/README.md) | Validation tools: what each one proves and how to run it |
+| [tools/validation/README.md](tools/validation/README.md), [KNOWN_DEFECTS.md](tools/validation/KNOWN_DEFECTS.md) | Validation tools, working commands, what each check proves, and the defect-to-test registry |
 | [AGENTS.md](AGENTS.md) | Engineering rules for AI coding agents working on this repository |
 | [CHANGELOG.md](CHANGELOG.md) | Changes by release |
 
