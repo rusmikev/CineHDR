@@ -73,12 +73,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/mpv-player/mpv.git",
-                    "tag": "v0.41.0",
-                    "commit": "41f6a645068483470267271e1d09966ca3b9f413"
-                },
-                {
-                    "type": "patch",
-                    "path": "fix-screenshots.diff"
+                    "commit": "09cf7a11f27d9caed31b3e8a6c9ddc45ed788c95"
                 }
             ],
             "modules": [

@@ -1,4 +1,4 @@
-"""Static checks for the product and experimental gpu-next Flatpak manifests."""
+"""Static checks for the product Flatpak manifest."""
 
 import json
 import unittest
@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.json"
-GPU_NEXT_MANIFEST_PATH = ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.gpu-next.json"
 CARGO_SOURCES_PATH = ROOT / "build-aux/flatpak/cargo-sources-dolby_vision-3.3.2.json"
 SCHEMA_PATH = ROOT / "data/io.github.rusmikev.CineHDR.gschema.xml"
 
@@ -17,14 +16,9 @@ class FlatpakManifestTests(unittest.TestCase):
     def setUpClass(cls):
         with MANIFEST_PATH.open(encoding="utf-8") as manifest_file:
             cls.manifest = json.load(manifest_file)
-        with GPU_NEXT_MANIFEST_PATH.open(encoding="utf-8") as gpu_next_file:
-            cls.gpu_next_manifest = json.load(gpu_next_file)
         with CARGO_SOURCES_PATH.open(encoding="utf-8") as sources_file:
             cls.cargo_sources = json.load(sources_file)
         cls.libmpv = next(module for module in cls.manifest["modules"] if module["name"] == "libmpv")
-        cls.gpu_next_libmpv = next(
-            module for module in cls.gpu_next_manifest["modules"] if module["name"] == "libmpv"
-        )
         cls.modules = cls.libmpv["modules"]
         cls.module_by_name = {
             module["name"]: module for module in cls.modules if isinstance(module, dict)
@@ -37,23 +31,19 @@ class FlatpakManifestTests(unittest.TestCase):
         self.assertEqual(self.manifest["sdk"], "org.gnome.Sdk")
         self.assertIn("org.freedesktop.Sdk.Extension.rust-stable", self.manifest["sdk-extensions"])
 
-    def test_product_manifest_pins_upstream_mpv_v0_41_0_with_screenshot_patch(self):
+    def test_product_manifest_pins_official_upstream_mpv_gpu_next_commit(self):
         self.assertEqual(
             self.libmpv["sources"],
             [
                 {
                     "type": "git",
                     "url": "https://github.com/mpv-player/mpv.git",
-                    "tag": "v0.41.0",
-                    "commit": "41f6a645068483470267271e1d09966ca3b9f413",
-                },
-                {
-                    "type": "patch",
-                    "path": "fix-screenshots.diff",
+                    "commit": "09cf7a11f27d9caed31b3e8a6c9ddc45ed788c95",
                 },
             ],
         )
-        self.assertTrue((ROOT / "build-aux/flatpak/fix-screenshots.diff").is_file())
+        self.assertFalse((ROOT / "build-aux/flatpak/fix-screenshots.diff").exists())
+        self.assertFalse((ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.gpu-next.json").exists())
         self.assertFalse((ROOT / "build-aux/patches/mpv-gpu-next").exists())
         self.assertTrue(
             {
@@ -77,25 +67,6 @@ class FlatpakManifestTests(unittest.TestCase):
         ):
             self.assertIn(dependency, linkage_checks)
         self.assertNotIn("libplacebo.so.360", linkage_checks)
-
-    def test_gpu_next_manifest_isolates_lhc70000_fork_without_screenshot_patch(self):
-        self.assertEqual(self.gpu_next_manifest["id"], "io.github.rusmikev.CineHDR")
-        self.assertEqual(
-            self.gpu_next_libmpv["sources"],
-            [
-                {
-                    "type": "git",
-                    "url": "https://github.com/lhc70000/mpv.git",
-                    "branch": "libmpv-gpu-next",
-                    "commit": "97179bce7ed980c53647d6344916f632fe689e9e",
-                },
-            ],
-        )
-        self.assertNotIn("fix-screenshots.diff", json.dumps(self.gpu_next_libmpv["sources"]))
-        gpu_next_linkage = " ".join(self.gpu_next_libmpv["post-install"])
-        self.assertIn("libplacebo.so.387", gpu_next_linkage)
-        self.assertNotIn("libplacebo.so.360", gpu_next_linkage)
-        self.assertEqual(self.gpu_next_libmpv["modules"], self.libmpv["modules"])
 
     def test_pinned_dependency_order_and_features(self):
         names = [module["name"] for module in self.modules if isinstance(module, dict)]
