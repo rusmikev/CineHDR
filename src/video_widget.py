@@ -56,6 +56,7 @@ from .render_backend import (
     ProcessRenderSelection,
     RenderBackend,
     RenderSelectionSource,
+    create_mpv_opengl_context,
     create_render_context,
     install_python_mpv_depth_compat,
     media_frame_evidence,
@@ -345,14 +346,13 @@ class MpvVideoWidget(Gtk.Widget):
         if install_python_mpv_depth_compat(mpv):
             logging.info("Enabled python-mpv depth render-parameter compatibility")
 
-        def create_mpv_context(api_type: str) -> mpv.MpvRenderContext:
-            return mpv.MpvRenderContext(
+        def create_mpv_context(renderer: str) -> mpv.MpvRenderContext:
+            return create_mpv_opengl_context(
+                mpv,
                 self.mpv,
-                api_type,
-                opengl_init_params={
-                    "get_proc_address": proc_address_fn,
-                },
-                **display_param,
+                renderer,
+                proc_address_fn=proc_address_fn,
+                display_param=display_param,
             )
 
         try:

@@ -16,23 +16,28 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from src.diagnostics_report import build_video_output_report
 from src.render_backend import (
+    MPV_RENDER_PARAM_RENDERER_ID,
     RENDER_BACKEND_ENV,
     ProcessRenderSelection,
     RenderBackend,
     RenderBackendConfigurationError,
     RenderBackendUnavailableError,
     RenderSelectionSource,
+    create_mpv_opengl_context,
     create_render_context,
     dolby_vision_render_capability,
     install_python_mpv_depth_compat,
+    install_python_mpv_renderer_compat,
     mapped_library_path,
     media_frame_evidence,
+    mpv_client_api_version,
     render_target_spec,
     render_runtime_diagnostics,
     renderer_preference_requires_restart,
     requested_backend,
     select_process_backend,
     should_render_frame,
+    supports_mpv_renderer_param,
     target_configuration_requires_redraw,
 )
 
@@ -111,35 +116,35 @@ class TestRenderBackendSelector(unittest.TestCase):
     def test_explicit_gpu_next_does_not_fallback(self):
         attempted = []
 
-        def create(api_type):
-            attempted.append(api_type)
+        def create(renderer):
+            attempted.append(renderer)
             raise RuntimeError("not compiled in")
 
         with self.assertRaises(RenderBackendUnavailableError):
             create_render_context(RenderBackend.GPU_NEXT, create)
-        self.assertEqual(attempted, ["opengl-next"])
+        self.assertEqual(attempted, ["gpu-next"])
 
     def test_auto_falls_back_only_when_initial_next_creation_fails(self):
         attempted = []
 
-        def create(api_type):
-            attempted.append(api_type)
-            if api_type == "opengl-next":
-                raise RuntimeError("unsupported API type")
+        def create(renderer):
+            attempted.append(renderer)
+            if renderer == "gpu-next":
+                raise RuntimeError("unsupported renderer")
             return "legacy-context"
 
         context, state = create_render_context(RenderBackend.AUTO, create)
         self.assertEqual(context, "legacy-context")
-        self.assertEqual(attempted, ["opengl-next", "opengl"])
+        self.assertEqual(attempted, ["gpu-next", "gpu"])
         self.assertEqual(state.active, "opengl")
-        self.assertIn("unsupported API type", state.fallback_reason)
+        self.assertIn("unsupported renderer", state.fallback_reason)
 
     def test_auto_uses_next_without_fallback(self):
         context, state = create_render_context(
-            RenderBackend.AUTO, lambda api_type: f"{api_type}-context"
+            RenderBackend.AUTO, lambda renderer: f"{renderer}-context"
         )
-        self.assertEqual(context, "opengl-next-context")
-        self.assertEqual(state.active, "opengl-next")
+        self.assertEqual(context, "gpu-next-context")
+        self.assertEqual(state.active, "gpu-next")
         self.assertIsNone(state.fallback_reason)
 
     def test_process_selection_uses_settings_and_allows_saved_next_fallback(self):
@@ -172,10 +177,10 @@ class TestRenderBackendSelector(unittest.TestCase):
         selection = select_process_backend("gpu-next", {})
         attempted = []
 
-        def create(api_type):
-            attempted.append(api_type)
-            if api_type == "opengl-next":
-                raise RuntimeError("unpatched libmpv")
+        def create(renderer):
+            attempted.append(renderer)
+            if renderer == "gpu-next":
+                raise RuntimeError("client API < 2.7")
             return "legacy-context"
 
         context, state = create_render_context(
@@ -184,10 +189,11 @@ class TestRenderBackendSelector(unittest.TestCase):
             allow_gpu_next_fallback=selection.allow_creation_fallback,
         )
         self.assertEqual(context, "legacy-context")
-        self.assertEqual(attempted, ["opengl-next", "opengl"])
+        self.assertEqual(attempted, ["gpu-next", "gpu"])
         self.assertEqual(selection.configured, RenderBackend.GPU_NEXT)
         self.assertEqual(state.requested, RenderBackend.GPU_NEXT)
-        self.assertIn("unpatched libmpv", state.fallback_reason)
+        self.assertEqual(state.active, "opengl")
+        self.assertIn("client API < 2.7", state.fallback_reason)
 
     def test_restart_indicator_tracks_requested_session_and_revert(self):
         selection = ProcessRenderSelection(
@@ -217,18 +223,18 @@ class TestRenderBackendSelector(unittest.TestCase):
 
     def test_dovi_rpu_path_is_version_qualified(self):
         runtime = {
-            "mpv_version": "mpv v0.41.0-dev-g97179bce7",
-            "libplacebo_version": "v7.360.1",
+            "mpv_version": "mpv v0.42.0-dev-g09cf7a11f",
+            "libplacebo_version": "v7.387.0 (v7.387.0)",
             "ffmpeg_version": "8.1.2",
         }
         capability = dolby_vision_render_capability(
-            "opengl-next", "active", runtime
+            "gpu-next", "active", runtime
         )
         self.assertTrue(capability.rpu_path_available)
         self.assertEqual(capability.reason, "pinned-source-reviewed-path")
 
         unknown = dolby_vision_render_capability(
-            "opengl-next",
+            "gpu-next",
             "active",
             {**runtime, "mpv_version": "mpv v0.42.0"},
         )
@@ -1179,6 +1185,131 @@ class TestPythonMpvDepthCompatibility(unittest.TestCase):
             16,
         )
         self.assertFalse(install_python_mpv_depth_compat(FakeMpv))
+
+
+class TestPythonMpvRendererCompatibility(unittest.TestCase):
+    def test_client_api_version_and_renderer_param_support(self):
+        self.assertEqual(
+            mpv_client_api_version(SimpleNamespace(MPV_VERSION=(2, 5))),
+            (2, 5),
+        )
+        self.assertIsNone(mpv_client_api_version(SimpleNamespace()))
+        self.assertIsNone(
+            mpv_client_api_version(SimpleNamespace(MPV_VERSION="2.7"))
+        )
+        self.assertFalse(
+            supports_mpv_renderer_param(SimpleNamespace(MPV_VERSION=(2, 6)))
+        )
+        self.assertTrue(
+            supports_mpv_renderer_param(SimpleNamespace(MPV_VERSION=(2, 7)))
+        )
+        self.assertTrue(
+            supports_mpv_renderer_param(SimpleNamespace(MPV_VERSION=(3, 0)))
+        )
+
+    def test_registers_renderer_param_23_with_gc_safe_utf8_buffer(self):
+        import gc
+
+        class LegacyRenderParam:
+            TYPES = {"api_type": (1, str)}
+
+            def __init__(self, name, value=None):
+                if name not in self.TYPES:
+                    raise ValueError(f"unknown render param type {name!r}")
+                self.type_id, _cons = self.TYPES[name]
+                self.value = value
+                self.data = ctypes.cast(
+                    ctypes.c_char_p(value.encode("utf-8")), ctypes.c_void_p
+                )
+
+        class FakeMpv:
+            MpvRenderParam = LegacyRenderParam
+
+        self.assertTrue(install_python_mpv_renderer_compat(FakeMpv))
+        param = LegacyRenderParam("renderer", "gpu-next")
+        gc.collect()
+        self.assertEqual(param.type_id, MPV_RENDER_PARAM_RENDERER_ID)
+        self.assertEqual(ctypes.string_at(param.data), b"gpu-next")
+        self.assertFalse(install_python_mpv_renderer_compat(FakeMpv))
+
+    def test_create_mpv_opengl_context_handles_api_2_7_and_legacy_2_5(self):
+        recorded = []
+
+        class FakeRenderParam:
+            TYPES = {"api_type": (1, str)}
+
+            def __init__(self, name, value=None):
+                self.type_id, _ = self.TYPES[name]
+                self.value = value
+
+        class FakeMpv27:
+            MPV_VERSION = (2, 7)
+            MpvRenderParam = FakeRenderParam
+
+            @staticmethod
+            def MpvRenderContext(player, api_type, **kwargs):
+                recorded.append((player, api_type, kwargs))
+                return "ctx-27"
+
+        res_gpu = create_mpv_opengl_context(
+            FakeMpv27,
+            "player-a",
+            "gpu",
+            proc_address_fn="proc-fn",
+            display_param={"wl_display": 123},
+        )
+        res_next = create_mpv_opengl_context(
+            FakeMpv27,
+            "player-b",
+            "gpu-next",
+            proc_address_fn="proc-fn",
+            display_param={"wl_display": 123},
+        )
+        self.assertEqual((res_gpu, res_next), ("ctx-27", "ctx-27"))
+        self.assertEqual(
+            recorded[0],
+            (
+                "player-a",
+                "opengl",
+                {
+                    "opengl_init_params": {"get_proc_address": "proc-fn"},
+                    "wl_display": 123,
+                    "renderer": "gpu",
+                },
+            ),
+        )
+        self.assertEqual(recorded[1][1], "opengl")
+        self.assertEqual(recorded[1][2]["renderer"], "gpu-next")
+
+        recorded_old = []
+
+        class FakeMpv25:
+            MPV_VERSION = (2, 5)
+            MpvRenderParam = FakeRenderParam
+
+            @staticmethod
+            def MpvRenderContext(player, api_type, **kwargs):
+                recorded_old.append((player, api_type, kwargs))
+                return "ctx-25"
+
+        res_old_gpu = create_mpv_opengl_context(
+            FakeMpv25,
+            "player-old",
+            "gpu",
+            proc_address_fn="proc-fn",
+            display_param={},
+        )
+        self.assertEqual(res_old_gpu, "ctx-25")
+        self.assertNotIn("renderer", recorded_old[0][2])
+
+        with self.assertRaisesRegex(RuntimeError, "2.5 \\(< 2.7\\)"):
+            create_mpv_opengl_context(
+                FakeMpv25,
+                "player-old",
+                "gpu-next",
+                proc_address_fn="proc-fn",
+                display_param={},
+            )
 
 
 class TestRuntimeDiagnostics(unittest.TestCase):

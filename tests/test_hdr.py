@@ -1237,11 +1237,11 @@ class TestHdrDiagnostics(unittest.TestCase):
         class MockGLArea:
             hdr_controller = MockController()
             _color_state = None
-            render_backend_active = "opengl-next"
+            render_backend_active = "gpu-next"
             render_session_status = "active"
             render_runtime = {
-                "mpv_version": "mpv v0.41.0-dev-g97179bce7",
-                "libplacebo_version": "v7.360.1",
+                "mpv_version": "mpv v0.42.0-dev-g09cf7a11f",
+                "libplacebo_version": "v7.387.0",
                 "ffmpeg_version": "8.1.2",
             }
 

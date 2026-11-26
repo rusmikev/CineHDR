@@ -279,9 +279,10 @@ def _resolve_gpu_next_and_dovi_statuses(
     except Exception:
         requested_is_next = str(requested_value) in ("gpu-next", "auto")
 
-    if active == "opengl-next" and session_status == "active":
+    is_active_next = active in ("gpu-next", "opengl-next")
+    if is_active_next and session_status == "active":
         gpu_next_status = _("Available and active (experimental API)")
-    elif active == "opengl-next":
+    elif is_active_next:
         gpu_next_status = _("API initialized, but the renderer is stopped")
     elif fallback_reason:
         gpu_next_status = _("Unavailable in this session; standard renderer active")
@@ -304,7 +305,7 @@ def _resolve_gpu_next_and_dovi_statuses(
         dovi_status = _("Unsupported by the active standard renderer")
     elif getattr(dovi_capability, "rpu_path_available", False):
         dovi_status = _("RPU render path available; color validation pending")
-    elif active == "opengl-next" and session_status == "active":
+    elif is_active_next and session_status == "active":
         dovi_status = _("Experimental renderer active; dependency stack unvalidated")
     else:
         dovi_status = _("Unavailable; renderer capability unknown")
