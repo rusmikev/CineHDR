@@ -47,7 +47,7 @@ import subprocess
 import tempfile
 import unittest
 
-REPO_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_DIR / "tools" / "validation" / "run_wayland_publication_validation.sh"
 
 EXP_APP_ID = "io.github.rusmikev.CineHDR"
@@ -1406,7 +1406,7 @@ b_dir = Path(b_dir_s)
 b_dir.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, "{REPO_DIR}")
-from tests.test_wayland_publication_scenario import VALID_TRACE_SNIPPET, make_publication_report, make_fbo_pixel_measurements_artifact
+from tools.validation.test_wayland_publication_scenario import VALID_TRACE_SNIPPET, make_publication_report, make_fbo_pixel_measurements_artifact
 
 pix_data = make_fbo_pixel_measurements_artifact(
     backend=b_name,
