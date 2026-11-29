@@ -69,6 +69,16 @@ test('wayland_conn_tagger_tests', python3,
   ]
 )
 
+test('wayland_publication_scenario_tests', python3,
+  timeout: 60,
+  args: [
+    meson.project_source_root() / 'tools/validation/test_wayland_publication_scenario.py'
+  ],
+  env: [
+    'PYTHONPATH=' + meson.project_source_root() / 'tools/validation' + ':' + meson.project_source_root()
+  ]
+)
+
 test('color_mgmt_opt_in_tests', python3,
   args: [
     meson.current_source_dir() / 'test_color_mgmt_opt_in.py'
