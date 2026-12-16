@@ -106,8 +106,8 @@ class TestRenderBackendSelector(unittest.TestCase):
         self.assertEqual(evidence.source_height, 1080)
         self.assertEqual(evidence.time_pos, 1.5)
 
-    def test_default_is_legacy(self):
-        self.assertIs(requested_backend({}), RenderBackend.LEGACY)
+    def test_default_is_gpu_next(self):
+        self.assertIs(requested_backend({}), RenderBackend.GPU_NEXT)
 
     def test_invalid_environment_value_is_explicit(self):
         with self.assertRaises(RenderBackendConfigurationError):
@@ -247,7 +247,7 @@ class TestRenderBackendSelector(unittest.TestCase):
 
 
 class TestRendererSettingIntegration(unittest.TestCase):
-    def test_schema_has_persistent_enum_with_legacy_default(self):
+    def test_schema_has_persistent_enum_with_gpu_next_default(self):
         schema_path = os.path.join(
             os.path.dirname(__file__),
             "..",
@@ -268,7 +268,7 @@ class TestRendererSettingIntegration(unittest.TestCase):
         self.assertEqual(
             key.attrib["enum"], "io.github.rusmikev.CineHDR.RenderBackend"
         )
-        self.assertEqual(key.findtext("default"), "'legacy'")
+        self.assertEqual(key.findtext("default"), "'gpu-next'")
 
     def test_menu_is_always_visible_and_restart_only(self):
         menu_path = os.path.join(
@@ -279,7 +279,7 @@ class TestRendererSettingIntegration(unittest.TestCase):
         self.assertIn('tooltip-text: _("HDR & Video Output")', menu)
         self.assertNotIn("&amp;", menu)
         self.assertIn("visible: true;", menu)
-        self.assertIn("GPU Next (Experimental)", menu)
+        self.assertIn('label: _("GPU Next");', menu)
         self.assertIn("Restart CineHDR to apply", menu)
         self.assertIn("Current session: Not initialized", menu)
 
@@ -307,7 +307,7 @@ class TestRendererSettingIntegration(unittest.TestCase):
         with open(preferences_path, encoding="utf-8") as preferences_file:
             preferences = preferences_file.read()
         self.assertIn("Adw.SwitchRow renderer_row", preferences)
-        self.assertIn("GPU Next (Experimental)", preferences)
+        self.assertIn('title: _("GPU Next");', preferences)
         self.assertIn("Restart CineHDR to apply", preferences)
 
         preferences_code_path = os.path.join(

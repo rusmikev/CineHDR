@@ -195,10 +195,10 @@ class FlatpakManifestTests(unittest.TestCase):
             "d750af042f7ef4f724306de029d18836c26c1765a54a6a3f094cbd23a7267ffa",
         )
 
-    def test_legacy_remains_the_gsettings_default(self):
+    def test_gpu_next_is_the_gsettings_default(self):
         schema = SCHEMA_PATH.read_text(encoding="utf-8")
         self.assertIn('<key name="render-backend" enum="io.github.rusmikev.CineHDR.RenderBackend">', schema)
-        self.assertIn("<default>'legacy'</default>", schema)
+        self.assertIn("<default>'gpu-next'</default>", schema)
 
 
 if __name__ == "__main__":

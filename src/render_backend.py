@@ -111,9 +111,9 @@ T = TypeVar("T")
 
 
 def requested_backend(environ: Mapping[str, str] | None = None) -> RenderBackend:
-    """Return the requested backend, defaulting safely to legacy."""
+    """Return the requested backend, defaulting to official gpu-next."""
     source = os.environ if environ is None else environ
-    value = source.get(RENDER_BACKEND_ENV, RenderBackend.LEGACY.value).strip().lower()
+    value = source.get(RENDER_BACKEND_ENV, RenderBackend.GPU_NEXT.value).strip().lower()
     try:
         return RenderBackend(value)
     except ValueError as error:

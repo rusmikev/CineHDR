@@ -80,7 +80,7 @@
 			<default>"auto"</default>
 		</key>
 		<key name="render-backend" enum="io.github.rusmikev.CineHDR.RenderBackend">
-			<default>'legacy'</default>
+			<default>'gpu-next'</default>
 			<summary>Video renderer used after restarting CineHDR</summary>
 		</key>
 		<key name="auto-window-resize" type="b">
