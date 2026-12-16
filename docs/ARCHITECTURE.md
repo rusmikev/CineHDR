@@ -19,7 +19,7 @@ flowchart TD
     subgraph Widget ["MpvVideoWidget + GLFramebufferPool (GTK4 / OpenGL)"]
         Pool["GLFramebufferPool (5 слотов: GL_RGBA16F для HDR, GL_RGBA8 для SDR)"]
         Fence["glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE) + glFlush()"]
-        Builder["Gdk.GLTextureBuilder (set_id, set_format, set_color_state, set_sync, destroy-notify)"]
+        Builder["Gdk.GLTextureBuilder / Gdk.DmabufTextureBuilder (при активном GraphicsOffload)"]
     end
 
     subgraph GTK ["GTK 4 (GSK renderer = gl, GDK_DEBUG=color-mgmt)"]
@@ -81,7 +81,8 @@ flowchart TD
 
 | Инвариант (`AGENTS.md`) | Модуль и механизм |
 |---|---|
-| **§4.1 Пул текстур и `destroy-notify`** | `src/gl_renderer.py` (`GLFramebufferPool`, 5 слотов) + `src/video_widget.py`. Текстура, переданная в `Gdk.GLTextureBuilder.build(destroy=..., data=...)`, помечается `in_use` и возвращается в пул только из `destroy-notify` GTK. `glFenceSync` + `glFlush()` + `builder.set_sync(fence)` синхронизируют GPU-команды между контекстом GLArea и рендерером GSK, но не заменяют владение слотом пула. |
+| **§4.1 Пул текстур и `destroy-notify`** | `src/gl_renderer.py` (`GLFramebufferPool`, 5 слотов) + `src/video_widget.py`. Текстура, переданная в `Gdk.GLTextureBuilder.build(destroy=..., data=...)` или `Gdk.DmabufTextureBuilder.build(destroy=..., data=...)`, помечается `in_use` и возвращается в пул только из `destroy-notify` GTK. `glFenceSync` + `glFlush()` + `builder.set_sync(fence)` (для `Gdk.GLTextureBuilder`) либо ожидание fence до публикации синхронизируют GPU-команды между контекстом GLArea и рендерером GSK, но не заменяют владение слотом пула. |
+| **Graphics Offload и явные DMA-BUF модификаторы** | `src/gl_renderer.py` (`GbmDmabufAllocator`) + `src/video_widget_lifecycle.py` + `src/video_widget_render.py`. При активном `Gtk.GraphicsOffload` FBO экспортируются через GBM DMA-BUF в `Gdk.DmabufTextureBuilder` с явными DRM-модификаторами: при cross-GPU `DRI_PRIME` принудительно используется `DRM_FORMAT_MOD_LINEAR`, а в single/same-GPU режиме — поддерживаемые композитором явные модификаторы с исключением `DRM_FORMAT_MOD_INVALID`. Если в cross-GPU режиме аллокация откатывается к `glTexImage2D`, `Gtk.GraphicsOffload` выключается fail-closed. |
 | **§4.2 Чистый `do_snapshot`** | `src/video_widget.py:do_snapshot`. Выполняет только `snapshot.append_texture(self.current_texture, rect)`. Рендер кадра mpv и GL-вызовы происходят исключительно в idle-обработчике `_render_pending_frame`, планируемом из `mpv_ctx.update_cb`. |
 | **§4.3 Горячий путь без системных запросов** | `src/video_widget.py:_render_pending_frame`. Не вызывает `check_hdr_support()`, Wayland roundtrip или чтение свойств mpv (кроме `mpv_ctx.update()` и однократного `media_frame_evidence` до первого медиа-кадра). Использует атомарный снимок `hdr_controller.committed_output_state` и кэшированные при `realize`/`size-allocate`/`enter-monitor` масштаб и габариты монитора. |
 | **§4.5 Порядок завершения libmpv** | `src/window.py` (`do_close_request`) → `src/video_widget.py` (`shutdown_render_context`). Строгий порядок: отключение `update_cb` → `area.make_current()` → `mpv_ctx.free()` → `fbo_pool.release_all()` → `mpv.quit()` / `wait_for_shutdown()`. |
