@@ -42,11 +42,15 @@ player falls back to normal SDR playback with tone mapping, like upstream.
 - **Validation tooling.** Automated checks that capture the Wayland protocol
   trace and sample the rendered framebuffer, so that "HDR works" is backed by
   recorded evidence instead of a claim. See [docs/TESTING.md](docs/TESTING.md).
-- **Experimental `gpu-next` backend** (libplacebo, Dolby Vision RPU path),
-  off by default and outside the 1.0 scope.
+- **Official `gpu-next` renderer by default.** Uses `libmpv` client API 2.7
+  (`MPV_RENDER_PARAM_RENDERER="gpu-next"` with `libplacebo` and `libdovi`),
+  with `legacy` (`"gpu"`) available in Settings and used automatically as a
+  startup fallback if `gpu-next` context creation fails. Hardware re-validation
+  for `gpu-next` and Dolby Vision Profile 5 on GNOME/AMD is pending.
 
 Everything else (interface, playlists, audio/subtitle controls, video
-adjustments, MPRIS, translations) comes from upstream Cine.
+adjustments, DVD/Blu-ray ISO support, MKV editions, Auto Window Resize, MPRIS,
+translations) comes from upstream Cine.
 
 ## Platform status
 
@@ -85,8 +89,8 @@ other hardware.
   the luminance range of KWin's preferred HDR description, so HDR content is
   clipped to SDR. Native HDR on Plasma therefore needs further GTK changes.
 - **Dolby Vision:** Profile 8 plays its HDR10-compatible base layer without RPU
-  processing. Profile 5 falls back to SDR with a diagnostic reason in the
-  legacy renderer.
+  processing. Profile 5 currently falls back to SDR with a diagnostic reason in
+  both renderers until official `gpu-next` hardware validation completes.
 - **NVIDIA PRIME:** see the NVIDIA PRIME section under
   [Configuration reference](#configuration-reference) for the
   `gpu-hwdec-interop=cuda` workaround on RTX 3050.
@@ -191,9 +195,10 @@ CineHDR distinguishes mpv's internal video backend from GTK's scene-graph
 renderer.
 
 - **`render-backend`** (Preferences → Video, or the HDR & Video Output menu):
-  `legacy` (the `opengl` libmpv API) is the stable default; `gpu-next` is
-  experimental. Changing it takes effect on the next launch; live switching is
-  not supported. If `gpu-next` context creation fails at startup, CineHDR falls
+  `gpu-next` (official `libmpv` `MPV_RENDER_PARAM_RENDERER="gpu-next"`) is the
+  default; `legacy` (`"gpu"` / `opengl`) remains selectable as a fallback
+  option. Changing it takes effect on the next launch; live switching is not
+  supported. If `gpu-next` context creation fails at startup, CineHDR falls
   back to `legacy` and keeps the saved preference.
 - **`CINEHDR_RENDER_BACKEND`** (developer override, takes precedence over
   GSettings): `legacy`; `auto` (automatic fallback to `opengl` on creation

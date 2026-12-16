@@ -5,6 +5,13 @@ Release notes for CineHDR. Entries are taken from the AppStream metadata in
 for what Flatpak and software centers display. Version `X.Y.Z.N` means upstream
 Cine `X.Y.Z` plus CineHDR revision `N`.
 
+## 1.9.3.0 (2026-12-16)
+
+- Merged upstream Cine `v1.9.3` (`c64f7bfe`: Auto Window Resize with animated transitions and crop/aspect tracking, Clear Session and Stop, MKV Editions, DVD/Blu-ray ISO playback and mime types, ISO 639-2 track language fallback, URI launch fix, and updated translations).
+- Switched `gpu-next` to official upstream `libmpv` (`MPV_RENDER_PARAM_RENDERER`, client API 2.7) and made GPU Next the default video renderer (`legacy` OpenGL remains selectable in Preferences/HDR Menu and serves as the startup creation fallback).
+- Updated bundled Flatpak dependencies (`mpv` master `9880c3f7a5`, `ffmpeg 8.1.4`, `libdovi` / `dolby_vision 3.4.0`, `yt-dlp 2026.12.12`, `deno v2.9.9`, `yt-dlp-ejs 0.9.0`, `libdvdread 7.1.1`, `libdvdcss 1.6.0`, `libdvdnav 7.0.0`, `libbluray 1.5.0`) and removed the separate experimental `gpu-next` Flatpak manifest.
+- Kept Dolby Vision Profile 5 on SDR fallback pending hardware validation and kept KDE Plasma on documented SDR fallback (`GTK cannot create sRGB image description: missing TF srgb`).
+
 ## 1.8.8.1 (2026-11-19)
 
 - Merged upstream Cine `main` (`e8c84e1`: preserving `mpv.conf` startup options, improved session-restore window sizing, subtitle font selection, popover height limits, and updated translations) while keeping the standard Flatpak on `libmpv v0.41.0` with the screenshot fix and legacy renderer default.
