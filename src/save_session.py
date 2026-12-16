@@ -27,12 +27,12 @@ from .utils import LAST_PLAYLIST_FILE, idle_add_once, is_local_path
 logger = logging.getLogger(__name__)
 
 
-def save_last_playlist_file(win_mpv):
+def save_last_playlist_file(win_mpv, clear_session=False):
     """Saves the current playlist to a m3u8 file."""
 
     try:
         with open(LAST_PLAYLIST_FILE, "w", encoding="utf-8") as f:
-            if win_mpv.idle_active:
+            if clear_session or win_mpv.idle_active:
                 f.write("")
                 return
 
@@ -62,12 +62,15 @@ def restore_last_playlist(window) -> bool:
         FILE = LAST_PLAYLIST_FILE
 
         if not os.path.exists(FILE) or os.path.getsize(FILE) == 0:
+            window.ensure_video_render_context()
+            window.set_win_size_and_present()
             return False
 
         def _load_restored_playlist():
             window.ensure_video_render_context()
             window.mpv.loadfile(FILE, "replace")
 
+        window.realize()
         window.start_page.set_sensitive(False)
         idle_add_once(_load_restored_playlist)
         idle_add_once(window.show_toast, _("Session Restored"), True)

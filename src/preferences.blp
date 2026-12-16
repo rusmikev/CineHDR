@@ -98,6 +98,11 @@ template $Preferences: Adw.Dialog {
 					title: _("Normalize Volume");
 				}
 
+				Adw.SwitchRow auto_resize_row {
+					title: _("Auto Window Resize");
+					subtitle: _("Adapt window size when changing videos");
+				}
+
 				Adw.SwitchRow offload_row {
 					title: _("Graphics Offload");
 					subtitle: _("Reduces resource usage; disable if you encounter playback issues");
@@ -218,10 +223,6 @@ template $Preferences: Adw.Dialog {
 						label: "$FONT";
 						wrap: true;
 						natural-wrap-mode: none;
-
-						styles [
-							"heading",
-						]
 					}
 
 					Button reset_sub_font {

@@ -70,6 +70,9 @@ def _register_file_observers(win: Any, win_mod: Any) -> None:
                 win_mod.idle_add_once(win.set_win_size_and_present)
 
             if reason == b"error":
+                if not win._presented:
+                    win_mod.idle_add_once(win.set_win_size_and_present)
+
                 # Avoid stopping playback on last file/folder error
                 playlist_count = cast(int, win.mpv.playlist_count)
                 if curr_pos == playlist_count - 1:
@@ -90,7 +93,7 @@ def _register_file_observers(win: Any, win_mod: Any) -> None:
 
                 if win._error_count == 20:
                     win.mpv.stop()
-                    win.shuffle_toggle_btn.set_active(False)
+                    win_mod.idle_add_once(win.shuffle_toggle_btn.set_active, False)
                     win._error_count = 0
             elif (
                 not win.mpv.keep_open
@@ -107,30 +110,102 @@ def _register_playlist_and_ab_observers(win: Any, win_mod: Any) -> None:
     def on_path_change(_name, path):
         win._video_path = path
 
+    win._vcrop = ""
+
+    @win.mpv.property_observer("video-crop")
+    def on_vcrop_change(_name, vcrop):
+        win._vcrop = vcrop
+
+    def _cached_video_params() -> dict[str, Any]:
+        hdr_ctrl = getattr(getattr(win, "_video_area", None), "hdr_controller", None)
+        raw_vp = hdr_ctrl.last_video_params if hdr_ctrl is not None else None
+        return raw_vp if isinstance(raw_vp, dict) else {}
+
+    def _get_vid_w_h(rotate_val):
+        vparams = _cached_video_params()
+        w = vparams.get("w") or mpv_prop(win.mpv, "width") or 1920
+        h = vparams.get("h") or mpv_prop(win.mpv, "height") or 1080
+
+        if isinstance(crop := win._vcrop, str) and crop:
+            try:
+                if ":" in crop:
+                    rx, ry = map(float, crop.split(":"))
+                    if rx > 0 and ry > 0:
+                        r = rx / ry
+                        cw, ch = (
+                            (round(h * r), h) if w / h > r else (w, round(w / r))
+                        )
+                        if cw >= 1 and ch >= 1:
+                            w, h = cw, ch
+                else:
+                    dims, *offs = crop.replace("-", "+-").split("+")
+                    if len(offs) in (0, 2):
+                        w_s, h_s = (dims if "x" in dims else f"{dims}x").split("x")
+                        cw, ch, cx, cy = (
+                            round(t * float(s[:-1]) / 100)
+                            if s.endswith("%")
+                            else int(float(s or 0))
+                            for s, t in zip(
+                                (w_s, h_s, *(offs or ("0", "0"))), (w, h, w, h)
+                            )
+                        )
+                        cw, ch = cw or w, ch or h
+                        if 0 <= cx <= w - cw and 0 <= cy <= h - ch:
+                            w, h = cw, ch
+            except ValueError:
+                pass
+
+        par = vparams.get("par", 1.0)
+        vid_w = round(w * par) if par > 1 else w
+        vid_h = round(h / par) if 0 < par < 1 else h
+
+        return (vid_h, vid_w) if (rotate_val % 360) in (90, 270) else (vid_w, vid_h)
+
     @win.mpv.property_observer("video-params/rotate")
     def on_rotate_change(_name, rotate_val):
-        if win._shutting_down or rotate_val is None or win._presented:
+        if win._shutting_down or rotate_val is None:
             return
 
-        raw_w = mpv_prop(win.mpv, "width")
-        raw_h = mpv_prop(win.mpv, "height")
+        if not win._presented:
+            vid_w, vid_h = _get_vid_w_h(rotate_val)
+            win_mod.idle_add_once(win.set_win_size_and_present, vid_w, vid_h)
+            return
+
+        if win_mod.settings.get_boolean("auto-window-resize"):
+            vid_w, vid_h = _get_vid_w_h(rotate_val)
+            win_mod.idle_add_once(win.set_win_size_and_present, vid_w, vid_h, False)
+
+    @win.mpv.property_observer("video-out-params/dw")
+    @win.mpv.property_observer("video-out-params/dh")
+    def on_aspect_crop_change(_name, value):
+        if win._shutting_down or value is None or not win._presented:
+            return
+
+        vparams = _cached_video_params()
+        if vparams and win_mod.settings.get_boolean("auto-window-resize"):
+            vid_w = mpv_prop(win.mpv, "dwidth")
+            vid_h = mpv_prop(win.mpv, "dheight")
+            if vid_w and vid_h:
+                rotate = vparams.get("rotate", 0)
+                if (rotate % 360) in (90, 270):
+                    vid_w, vid_h = vid_h, vid_w
+                win_mod.idle_add_once(win.set_win_size_and_present, vid_w, vid_h, False)
+
+    @win.mpv.property_observer("vid")
+    def on_vid_change(_name, value):
         if win._shutting_down:
             return
+        if value is False and not win._presented:
+            win_mod.idle_add_once(win.set_win_size_and_present)
 
-        vid_w = cast(int, raw_w) or 1920
-        vid_h = cast(int, raw_h) or 1080
+        if not value:
+            # clear the last frame, which sometimes can still be present
+            if hasattr(win._video_area, "clear_frame"):
+                win_mod.idle_add_once(win._video_area.clear_frame)
+            else:
+                win_mod.idle_add_once(win._video_area.queue_render)
 
-        if abs(rotate_val) in (90, 270):
-            vid_w, vid_h = vid_h, vid_w
-
-        win_mod.idle_add_once(win.set_win_size_and_present, vid_w, vid_h)
-
-    @win.mpv.property_observer("audio-params")
-    def on_a_params_change(_name, audio_params):
-        if win._shutting_down or audio_params is None or win._presented:
-            return
-
-        win_mod.idle_add_once(win.set_win_size_and_present)
+        win_mod.idle_add_once(win.audio_only_icon.set_visible, not bool(value))
 
     @win.mpv.property_observer("playlist-count")
     def on_playlist_count_change(_name, _count):
@@ -138,11 +213,8 @@ def _register_playlist_and_ab_observers(win: Any, win_mod: Any) -> None:
             return
         win.playlist_changed = True
         if isinstance(win._visible_dialog, Playlist):
-            if win._playlist_debounce_id > 0:
-                win_mod.GLib.source_remove(win._playlist_debounce_id)
-                win._playlist_debounce_id = 0
-            win._playlist_debounce_id = win_mod.timeout_add_once(75, win.splice_playlist)
-        win_mod.idle_add_once(win._sync_can_prev_next)
+            win_mod.idle_add_once_debounced(win.splice_playlist)
+        win_mod.idle_add_once_debounced(win._sync_can_prev_next)
 
     def update_playing_item(pos):
         try:
@@ -160,7 +232,8 @@ def _register_playlist_and_ab_observers(win: Any, win_mod: Any) -> None:
     def on_playlist_pos_changed(_name, pos):
         if win._shutting_down:
             return
-        win_mod.idle_add_once(update_playing_item, pos)
+        win_mod.idle_add_once_debounced(update_playing_item, pos)
+        win_mod.idle_add_once_debounced(win._sync_can_prev_next)
 
     win._ab_loop_a = None
     win._ab_loop_b = None
@@ -245,7 +318,7 @@ def _register_loop_and_playback_observers(win: Any, win_mod: Any) -> None:
     @win.mpv.property_observer("fullscreen")
     def on_fs_change(_name, value):
         win_mod.idle_add_once(sync_fs, value)
-        win.hide_ui_timeout()
+        win_mod.idle_add_once(win.hide_ui_timeout)
 
     @win.mpv.property_observer("time-pos")
     def on_time_change(_name, value):
@@ -312,12 +385,10 @@ def _register_track_and_chapter_observers(win: Any, win_mod: Any) -> None:
     }
 
     def set_track(name, value):
-        action_name = track_map.get(name) or ""
+        action_name = track_map.get(name, "")
         val = value if isinstance(value, int) else 0
-        if action := win.lookup_action(action_name):
-            action.set_state(  # pyright: ignore[reportAttributeAccessIssue]
-                win_mod.GLib.Variant("i", val)
-            )
+        if action := win._actions.get(action_name):
+            action.set_state(win_mod.GLib.Variant("i", val))
 
     def on_track_change(name, value):
         win_mod.idle_add_once(set_track, name, value)
@@ -325,22 +396,26 @@ def _register_track_and_chapter_observers(win: Any, win_mod: Any) -> None:
     for prop in track_map:
         win.mpv.property_observer(prop)(on_track_change)
 
-    @win.mpv.property_observer("track-list")
-    def on_track_list_change(_name, track_list):
-        win_mod.idle_add_once(win._update_track_menus, track_list)
-
-    @win.mpv.property_observer("playlist-pos")
-    def on_pl_pos_change(_name, _value):
-        win_mod.idle_add_once(win._sync_can_prev_next)
+    @win.mpv.property_observer("track-list/count")
+    def on_track_list_count_change(_name, _count):
+        if win._shutting_down:
+            return
+        track_list = mpv_prop(win.mpv, "track-list") or []
+        win_mod.idle_add_once_debounced(win._update_track_menus, track_list)
 
     @win.mpv.property_observer("chapter-list")
     def on_chapter_list_change(_name, chapters):
         win._chapters = []
-        win_mod.idle_add_once(win._update_chapter_marks_and_menu, chapters)
+        win_mod.idle_add_once_debounced(win._update_chapters_and_marks, chapters)
+
+    @win.mpv.property_observer("edition-list")
+    def on_edition_list_change(_name, editions):
+        win_mod.idle_add_once_debounced(win._update_editions, editions)
 
     @win.mpv.property_observer("chapter")
-    def on_chapter_change(_name, chapter_idx):
-        if chapter_idx is not None and win.chapters_menu_btn.get_active():
+    @win.mpv.property_observer("current-edition")
+    def on_chapter_or_edition_change(_name, _idx):
+        if win.chapters_menu_btn.get_active():
             win_mod.idle_add_once(win._sync_chapter_menu_selected)
 
 
@@ -458,7 +533,7 @@ def _register_media_track_icon_observers(win: Any, win_mod: Any) -> None:
     def on_sub_vis_change(name, value):
         if win._shutting_down:
             return
-        win_mod.idle_add_once(set_sub_icon, name, value)
+        win_mod.idle_add_once_debounced(set_sub_icon, name, value)
 
     def set_aid_icon(value):
         audio_on = value == "auto" or value
@@ -470,19 +545,7 @@ def _register_media_track_icon_observers(win: Any, win_mod: Any) -> None:
     def on_aid_change(_name, value):
         if win._shutting_down:
             return
-        win_mod.idle_add_once(set_aid_icon, value)
-
-    @win.mpv.property_observer("vid")
-    def on_vid_change(_name, value):
-        if win._shutting_down:
-            return
-        win_mod.idle_add_once(win.audio_only_icon.set_visible, not bool(value))
-        if not value:
-            # clear the last frame, which sometimes can still be present
-            if hasattr(win._video_area, "clear_frame"):
-                win_mod.idle_add_once(win._video_area.clear_frame)
-            else:
-                win_mod.idle_add_once(win._video_area.queue_render)
+        win_mod.idle_add_once_debounced(set_aid_icon, value)
 
 
 def _register_video_vo_and_shutdown_observers(win: Any, win_mod: Any) -> None:

@@ -313,6 +313,11 @@ class HdrController(GObject.Object):
         """Called on monitor configuration changes to re-evaluate HDR output asynchronously."""
         self.request_monitor_probe()
 
+    @property
+    def last_video_params(self) -> dict[str, Any] | None:
+        """Latest cached video-params dictionary from the single controller observer."""
+        return self._last_video_params
+
     def _on_gsettings_changed(self, settings, key):
         if key == "hdr-mode":
             self.hdr_mode = settings.get_string("hdr-mode")

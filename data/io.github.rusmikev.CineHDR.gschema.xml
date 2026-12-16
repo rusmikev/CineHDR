@@ -83,5 +83,8 @@
 			<default>'legacy'</default>
 			<summary>Video renderer used after restarting CineHDR</summary>
 		</key>
+		<key name="auto-window-resize" type="b">
+			<default>true</default>
+		</key>
 	</schema>
 </schemalist>

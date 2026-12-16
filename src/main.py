@@ -193,17 +193,17 @@ class CineApplication(Adw.Application):
     def do_open(self, files, n_files, hint):
         self.can_restore_session = False
         win: CineWindow = cast(CineWindow, self.props.active_window)
-        open_new = settings.get_boolean("open-new-windows") or not win
+        is_first_win = not win
+        open_new = settings.get_boolean("open-new-windows") or is_first_win
 
         if open_new:
             win = CineWindow(application=self)
             win.start_page.set_visible(False)
 
         win.ensure_video_render_context()
-        if not open_new:
-            win.present()
 
         if not open_new:
+            win.present()
             if is_same_playlist(win.mpv.playlist):
                 win.mpv.write_watch_later_config()
             win.mpv.stop()
@@ -223,17 +223,20 @@ class CineApplication(Adw.Application):
                 )
 
         for gfile in files:
-            local_path = gfile.get_path()
-            path = local_path or gfile.get_uri()
-            if path and (local_path is None or os.path.exists(local_path)):
+            if path := gfile.get_path():
+                if os.path.exists(path):
+                    win.mpv.loadfile(path, "append-play")
+                    continue
+            elif path := gfile.get_uri():
                 win.mpv.loadfile(path, "append-play")
-            else:
-                win.set_win_size_and_present()
-                win.show_toast(_("File Error") + f": {path}")
+                continue
 
+            win.set_win_size_and_present()
+            win.show_toast(_("File Error") + f": {path}")
+
+        # Pause previous opened windows
         for window in self.get_windows():
             w = cast(CineWindow, window)
-            # Pause previous opened windows
             if w != win:
                 w.mpv.command_async("set", "pause", True)
             elif not is_fixed_fixture_validation:

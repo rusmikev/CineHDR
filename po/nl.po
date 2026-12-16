@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: io.github.diegopvlk.Cine\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 17:36-0300\n"
+"POT-Creation-Date: 2026-11-23 08:37-0300\n"
 "PO-Revision-Date: 2026-02-28 11:40-0300\n"
 "Last-Translator: Heimen Stoffels <vistausss@fastmail.com>\n"
 "Language-Team: \n"
@@ -18,9 +18,9 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Poedit 3.8\n"
 
-#: data/io.github.diegopvlk.Cine.desktop.in:2 src/main.py:155 src/mpris.py:147
-#: src/mpris.py:365 src/window.py:134 src/window.py:2061 src/window.blp:6
-#: src/window.blp:81 src/window.blp:446
+#: data/io.github.diegopvlk.Cine.desktop.in:2 src/main.py:158 src/mpris.py:147
+#: src/mpris.py:365 src/window.py:136 src/window.py:2095 src/window.blp:6
+#: src/window.blp:81 src/window.blp:450
 msgid "Cine"
 msgstr "Cine"
 
@@ -82,7 +82,7 @@ msgid "Video Options"
 msgstr "Video-opties"
 
 #: data/io.github.diegopvlk.Cine.metainfo.xml.in:50 src/preferences.blp:5
-#: src/preferences.blp:77 src/window.blp:131 src/window.blp:562
+#: src/preferences.blp:77 src/window.blp:131 src/window.blp:566
 msgid "Preferences"
 msgstr "Voorkeuren"
 
@@ -114,12 +114,12 @@ msgstr "Annuleren"
 msgid "Clear All"
 msgstr "Alles wissen"
 
-#: src/main.py:123 src/playlist.py:312 src/window.py:1789
+#: src/main.py:125 src/playlist.py:312 src/window.py:1820
 msgid "File Error"
 msgstr "Bestandsfout"
 
 #. Translators: Replace "translator-credits" with your name/username, and optionally an email or URL.
-#: src/main.py:165
+#: src/main.py:168
 msgid "translator-credits"
 msgstr "Heimen Stoffels <vistausss@fastmail.com>"
 
@@ -143,8 +143,8 @@ msgstr ""
 msgid "Remove from Playlist"
 msgstr "Uit afspeellijst verwijderen"
 
-#: src/playlist.py:457 src/playlist.blp:16 src/window.blp:353
-#: src/window.blp:564
+#: src/playlist.py:457 src/playlist.blp:16 src/window.blp:357
+#: src/window.blp:568
 msgid "Playlist"
 msgstr "Afspeellijst"
 
@@ -176,7 +176,7 @@ msgid "Save Video Position on Close"
 msgstr "Videopositie onthouden na sluiten"
 
 #: src/preferences.py:362 src/history.blp:5 src/shortcuts-dialog.blp:61
-#: src/window.blp:116 src/window.blp:478 src/window.blp:563
+#: src/window.blp:116 src/window.blp:482 src/window.blp:567
 msgid "Watch History"
 msgstr "Kijkgeschiedenis"
 
@@ -206,7 +206,7 @@ msgid "Session Restored"
 msgstr "Sessie hersteld"
 
 #: src/shortcuts.py:28 src/shortcuts.py:29 src/shortcuts.py:30
-#: src/shortcuts.py:31 src/window.py:1980 src/window.blp:209
+#: src/shortcuts.py:31 src/window.py:2018 src/window.blp:213
 msgid "Volume"
 msgstr "Volumeniveau"
 
@@ -219,8 +219,8 @@ msgid "Volume Decrease"
 msgstr "Volumeniveau verlagen"
 
 #: src/shortcuts.py:32 src/shortcuts.py:33 src/shortcuts.py:34
-#: src/preferences.blp:276 src/preferences.blp:288 src/window.blp:188
-#: src/window.blp:550
+#: src/preferences.blp:276 src/preferences.blp:288 src/window.blp:192
+#: src/window.blp:554
 msgid "Play/Pause"
 msgstr "Afspelen/Pauzeren"
 
@@ -229,7 +229,7 @@ msgid "Show/Hide Subtitles"
 msgstr "Ondertiteling tonen/verbergen"
 
 #: src/shortcuts.py:36 src/shortcuts.py:37 src/shortcuts.py:165
-#: src/shortcuts.py:229 src/window.py:767 src/window.blp:256
+#: src/shortcuts.py:229 src/window.py:765 src/window.blp:260
 msgid "Subtitles"
 msgstr "Ondertiteling"
 
@@ -253,7 +253,7 @@ msgstr "Volgende secundaire ondertitelspoor"
 msgid "Previous Secondary Subtitle Track"
 msgstr "Vorige secundaire ondertitelspoor"
 
-#: src/shortcuts.py:40 src/shortcuts.py:41 src/window.py:772 src/window.blp:271
+#: src/shortcuts.py:40 src/shortcuts.py:41 src/window.py:770 src/window.blp:275
 msgid "Audio"
 msgstr "Audio"
 
@@ -281,12 +281,12 @@ msgstr "5 sec. terugspoelen"
 msgid "Seek 5s Forward"
 msgstr "5 sec. vooruitspoelen"
 
-#: src/shortcuts.py:46 src/shortcuts.py:47 src/window.py:1928
-#: src/window.blp:369
+#: src/shortcuts.py:46 src/shortcuts.py:47 src/window.py:1966
+#: src/window.blp:373
 msgid "Fullscreen"
 msgstr "Schermvullende weergave"
 
-#: src/shortcuts.py:48 src/window.py:1928
+#: src/shortcuts.py:48 src/window.py:1966
 msgid "Exit Fullscreen"
 msgstr "Schermvullende weergave verlaten"
 
@@ -340,7 +340,7 @@ msgstr "Ondertiteling vergroten"
 msgid "Decrease Subtitle Scale"
 msgstr "Ondertiteling verkleinen"
 
-#: src/shortcuts.py:68 src/window.blp:220
+#: src/shortcuts.py:68 src/window.blp:224
 msgid "Mute/Unmute"
 msgstr "Dempen/Ontdempen"
 
@@ -389,15 +389,15 @@ msgstr "Statistieken"
 msgid "Statistics Overlay"
 msgstr "Statistiekenoverzicht"
 
-#: src/shortcuts.py:80 src/window.blp:330
+#: src/shortcuts.py:80 src/window.blp:334
 msgid "Set/Clear A-B Loop Points"
 msgstr "A-B-luspunten instellen/wissen"
 
-#: src/shortcuts.py:81 src/window.py:1265 src/window.blp:342
+#: src/shortcuts.py:81 src/window.py:1271 src/window.blp:346
 msgid "Loop"
 msgstr "Herhalen"
 
-#: src/shortcuts.py:81 src/window.py:1262
+#: src/shortcuts.py:81 src/window.py:1268
 msgid "Loop File"
 msgstr "Bestand herhalen"
 
@@ -490,94 +490,94 @@ msgstr "Afspelen"
 msgid "Miscellaneous"
 msgstr "Overig"
 
-#: src/window.py:631 src/window.blp:111
+#: src/window.py:625 src/window.blp:111
 msgid "Add Subtitle Track"
 msgstr "Ondertitelspoor toevoegen"
 
-#: src/window.py:633 src/window.py:642
+#: src/window.py:627 src/window.py:636
 msgid "None"
 msgstr "Geen"
 
-#: src/window.py:640 src/window.blp:112
+#: src/window.py:634 src/window.blp:112
 msgid "Add Audio Track"
 msgstr "Audiospoor toevoegen"
 
-#: src/window.py:671
+#: src/window.py:669
 msgid "Track"
 msgstr "Spoor"
 
-#: src/window.py:714 src/playlist.blp:31 src/window.blp:106
+#: src/window.py:712 src/playlist.blp:31 src/window.blp:106
 msgid "Add Folder"
 msgstr "Map toevoegen"
 
-#: src/window.py:714 src/shortcuts-dialog.blp:21 src/window.blp:100
-#: src/window.blp:491 src/window.blp:557
+#: src/window.py:712 src/shortcuts-dialog.blp:21 src/window.blp:100
+#: src/window.blp:495 src/window.blp:561
 msgid "Open Folder"
 msgstr "Map openen"
 
-#: src/window.py:741 src/shortcuts-dialog.blp:16 src/window.blp:99
-#: src/window.blp:556
+#: src/window.py:739 src/shortcuts-dialog.blp:16 src/window.blp:99
+#: src/window.blp:560
 msgid "Open Files"
 msgstr "Bestanden openen"
 
-#: src/window.py:744 src/playlist.blp:26 src/window.blp:105
+#: src/window.py:742 src/playlist.blp:26 src/window.blp:105
 msgid "Add Files"
 msgstr "Bestanden toevoegen"
 
-#: src/window.py:748
+#: src/window.py:746
 msgid "Add Subtitle"
 msgstr "Ondertiteling toevoegen"
 
-#: src/window.py:751
+#: src/window.py:749
 msgid "Add Audio"
 msgstr "Audio toevoegen"
 
-#: src/window.py:776
+#: src/window.py:774
 msgid "Media"
 msgstr "Media"
 
-#: src/window.py:842
+#: src/window.py:848
 msgid "Session Saved"
 msgstr "Sessie opgeslagen"
 
-#: src/window.py:850 src/playlist.blp:36 src/window.blp:107
+#: src/window.py:856 src/playlist.blp:36 src/window.blp:107
 msgid "Add URL"
 msgstr "URL toevoegen"
 
-#: src/window.py:850 src/shortcuts-dialog.blp:26 src/window.blp:101
-#: src/window.blp:500 src/window.blp:558
+#: src/window.py:856 src/shortcuts-dialog.blp:26 src/window.blp:101
+#: src/window.blp:504 src/window.blp:562
 msgid "Open URL"
 msgstr "URL openen"
 
-#: src/window.py:863
+#: src/window.py:869
 msgid "URL"
 msgstr "URL"
 
-#: src/window.py:871 src/playlist.blp:22
+#: src/window.py:877 src/playlist.blp:22
 msgid "Add"
 msgstr "Toevoegen"
 
-#: src/window.py:871 src/window.blp:93
+#: src/window.py:877 src/window.blp:93
 msgid "Open"
 msgstr "Openen"
 
-#: src/window.py:1112
+#: src/window.py:1118
 msgid "Chapter"
 msgstr "Hoofdstuk"
 
-#: src/window.py:1173 src/window.py:2050
+#: src/window.py:1179 src/window.py:2084
 msgid "Play"
 msgstr "Afspelen"
 
-#: src/window.py:1173
+#: src/window.py:1179
 msgid "Pause"
 msgstr "Pauzeren"
 
-#: src/window.py:1259
+#: src/window.py:1265
 msgid "Loop Playlist"
 msgstr "Afspeellijst herhalen"
 
-#: src/window.py:2050
+#: src/window.py:2084
 msgid "Play or Add Subtitles"
 msgstr "Afspelen of ondertiteling toevoegen"
 
@@ -707,30 +707,30 @@ msgid "Normalize Volume"
 msgstr "Volumeniveau normaliseren"
 
 #: src/preferences.blp:93
+msgid "Auto Window Resize"
+msgstr "Venstergrootte automatisch aanpassen"
+
+#: src/preferences.blp:94
+msgid "Adapt window size when changing videos"
+msgstr "Pas de venstergrootte aan bij het wisselen van video's"
+
+#: src/preferences.blp:98
 msgid "Graphics Offload"
 msgstr "Grafische offload"
 
-#: src/preferences.blp:94
+#: src/preferences.blp:99
 msgid "Reduces resource usage; disable if you encounter playback issues"
 msgstr ""
 "Vermindert het middelengebruik; uitschakelen als u problemen ondervindt met "
 "afspelen"
 
-#: src/preferences.blp:98
+#: src/preferences.blp:103
 msgid "Hardware Acceleration"
 msgstr "Hardwareversnelling"
 
-#: src/preferences.blp:99
+#: src/preferences.blp:104
 msgid "Use GPU for video decoding when available"
 msgstr "Gebruik GPU voor videodecodering indien beschikbaar"
-
-#: src/preferences.blp:103
-msgid "GPU-Next Renderer (Requires Restart)"
-msgstr "GPU-Next-renderer (herstart vereist)"
-
-#: src/preferences.blp:104
-msgid "Better colors and HDR-to-SDR tone mapping"
-msgstr "Betere kleuren en HDR-naar-SDR-tonemapping"
 
 #: src/preferences.blp:109
 msgid "Pick up where you left off after saving from the menu"
@@ -829,11 +829,11 @@ msgstr "Sneltoetsen tonen"
 msgid "Close Window"
 msgstr "Venster sluiten"
 
-#: src/shortcuts-dialog.blp:76 src/window.blp:137
+#: src/shortcuts-dialog.blp:76 src/window.blp:141
 msgid "Save Session"
 msgstr "Sessie opslaan"
 
-#: src/shortcuts-dialog.blp:81 src/window.blp:138
+#: src/shortcuts-dialog.blp:81 src/window.blp:142
 msgid "Save Session and Close"
 msgstr "Sessie opslaan en sluiten"
 
@@ -853,37 +853,47 @@ msgstr "Sneltoetsen"
 msgid "About Cine"
 msgstr "Over Cine"
 
-#: src/window.blp:177 src/window.blp:551
+#: src/window.blp:137
+msgid "Clear Session and Stop"
+msgstr "Sessie wissen en stoppen"
+
+#: src/window.blp:181 src/window.blp:555
 msgid "Previous"
 msgstr "Vorige"
 
-#: src/window.blp:200 src/window.blp:552
+#: src/window.blp:204 src/window.blp:556
 msgid "Next"
 msgstr "Volgende"
 
-#: src/window.blp:285
+#: src/window.blp:289
 msgid "Video"
 msgstr "Video"
 
-#: src/window.blp:300
+#: src/window.blp:304
 msgid "Chapters"
 msgstr "Hoofdstukken"
 
-#: src/window.blp:317
+#: src/window.blp:321
 msgid "Shuffle Playlist"
 msgstr "Afspeellijst willekeurig afspelen"
 
-#: src/window.blp:400
+#: src/window.blp:404
 msgid "Toggle Elapsed/Remaining"
 msgstr "Verstreken/Resterend omschakelen"
 
-#: src/window.blp:447
+#: src/window.blp:451
 msgid "Drag and drop files here"
 msgstr "Sleep bestanden hierheen"
 
-#: src/window.blp:467
+#: src/window.blp:471
 msgid "Open…"
 msgstr "Openen…"
+
+#~ msgid "GPU-Next Renderer (Requires Restart)"
+#~ msgstr "GPU-Next-renderer (herstart vereist)"
+
+#~ msgid "Better colors and HDR-to-SDR tone mapping"
+#~ msgstr "Betere kleuren en HDR-naar-SDR-tonemapping"
 
 #~ msgid "Restoring Session…"
 #~ msgstr "Sessie herstellen…"
