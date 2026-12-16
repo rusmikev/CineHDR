@@ -797,10 +797,10 @@ class PublicationEvidenceTests(unittest.TestCase):
         errors_sym = publication_runtime_errors(flatpak_symlink, is_flatpak_context=True)
         self.assertEqual(errors_sym, ())
 
-        # Official API 2.7 Flatpak (/app/lib/libmpv.so.2.7.0 + v0.42.*-g09cf7a11f) -> ACCEPTED
+        # Official API 2.7 Flatpak (/app/lib/libmpv.so.2.7.0 + v0.42.*-g9880c3f7a) -> ACCEPTED
         official_runtime = pinned_publication_runtime(is_flatpak=True)
         official_runtime["libmpv_path"] = "/app/lib/libmpv.so.2.7.0"
-        official_runtime["mpv_version"] = "mpv v0.42.0-dev-g09cf7a11f"
+        official_runtime["mpv_version"] = "mpv v0.42.0-dev-g9880c3f7a"
         self.assertEqual(
             publication_runtime_errors(
                 official_runtime, is_flatpak_context=True, expected_api="gpu-next"

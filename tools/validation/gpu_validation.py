@@ -76,7 +76,7 @@ def _accepted_libplacebo_versions(version: str) -> frozenset[str]:
 
 
 PUBLICATION_MPV_VERSION = "mpv v0.41.0-dev-g97179bce7"
-PUBLICATION_OFFICIAL_MPV_REVISION = "g09cf7a11f"
+PUBLICATION_OFFICIAL_MPV_REVISION = "g9880c3f7a"
 PUBLICATION_LEGACY_MPV_VERSION = "mpv v0.41.0-dirty"
 PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS = frozenset(
     {
@@ -92,7 +92,7 @@ HOST_PUBLICATION_LIBPLACEBO_VERSION = "7.360.1"
 HOST_PUBLICATION_LIBPLACEBO_ACCEPTED_VERSIONS = _accepted_libplacebo_versions(
     HOST_PUBLICATION_LIBPLACEBO_VERSION
 )
-PUBLICATION_FFMPEG_VERSION = "8.1.2"
+PUBLICATION_FFMPEG_VERSION = "8.1.4"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HOST_LIBMPV_DIR = REPO_ROOT.parent / "mpv-gpu-next-prefix" / "lib64"
 FLATPAK_LIBMPV_DIR = Path("/app/lib")
@@ -1543,7 +1543,7 @@ def publication_runtime_errors(
         ):
             errors.append("mpv runtime identity was not the accepted v0.41.0 build")
     elif mpv_ver != PUBLICATION_MPV_VERSION and not _is_official_gpu_next_mpv_version(mpv_ver):
-        errors.append("mpv runtime identity was not the accepted g09cf7a11f build")
+        errors.append("mpv runtime identity was not the accepted g9880c3f7a build")
 
     if in_container:
         expected_placebo_version = PUBLICATION_LIBPLACEBO_VERSION
@@ -1560,7 +1560,7 @@ def publication_runtime_errors(
             f"libplacebo runtime identity was not {expected_placebo_version}"
         )
     if runtime.get("ffmpeg_version") != PUBLICATION_FFMPEG_VERSION:
-        errors.append("FFmpeg runtime identity was not 8.1.2")
+        errors.append("FFmpeg runtime identity was not 8.1.4")
     return tuple(errors)
 
 

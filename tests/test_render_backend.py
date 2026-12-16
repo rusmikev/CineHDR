@@ -223,9 +223,9 @@ class TestRenderBackendSelector(unittest.TestCase):
 
     def test_dovi_rpu_path_is_version_qualified(self):
         runtime = {
-            "mpv_version": "mpv v0.42.0-dev-g09cf7a11f",
+            "mpv_version": "mpv v0.42.0-dev-g9880c3f7a",
             "libplacebo_version": "v7.387.0 (v7.387.0)",
-            "ffmpeg_version": "8.1.2",
+            "ffmpeg_version": "8.1.4",
         }
         capability = dolby_vision_render_capability(
             "gpu-next", "active", runtime

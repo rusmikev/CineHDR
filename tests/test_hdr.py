@@ -1240,9 +1240,9 @@ class TestHdrDiagnostics(unittest.TestCase):
             render_backend_active = "gpu-next"
             render_session_status = "active"
             render_runtime = {
-                "mpv_version": "mpv v0.42.0-dev-g09cf7a11f",
+                "mpv_version": "mpv v0.42.0-dev-g9880c3f7a",
                 "libplacebo_version": "v7.387.0",
-                "ffmpeg_version": "8.1.2",
+                "ffmpeg_version": "8.1.4",
             }
 
         class MockMpvP8:

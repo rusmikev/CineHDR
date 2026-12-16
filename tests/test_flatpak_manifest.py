@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.json"
-CARGO_SOURCES_PATH = ROOT / "build-aux/flatpak/cargo-sources-dolby_vision-3.3.2.json"
+CARGO_SOURCES_PATH = ROOT / "build-aux/flatpak/cargo-sources-dolby_vision-3.4.0.json"
 SCHEMA_PATH = ROOT / "data/io.github.rusmikev.CineHDR.gschema.xml"
 
 
@@ -38,7 +38,7 @@ class FlatpakManifestTests(unittest.TestCase):
                 {
                     "type": "git",
                     "url": "https://github.com/mpv-player/mpv.git",
-                    "commit": "09cf7a11f27d9caed31b3e8a6c9ddc45ed788c95",
+                    "commit": "9880c3f7a5071cc4a7808b8f24e33cc14c63b93a",
                 },
             ],
         )
@@ -118,13 +118,13 @@ class FlatpakManifestTests(unittest.TestCase):
 
         ffmpeg = self.module_by_name["ffmpeg"]
         ffmpeg_source = ffmpeg["sources"][0]
-        self.assertEqual(ffmpeg_source["url"], "https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz")
-        self.assertEqual(ffmpeg_source["sha256"], "464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c")
+        self.assertEqual(ffmpeg_source["url"], "https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz")
+        self.assertEqual(ffmpeg_source["sha256"], "8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac")
         ffmpeg_commands = " ".join(ffmpeg["build-commands"])
         for option in ("--enable-vaapi", "--enable-libdrm", "--enable-vulkan", "--disable-libplacebo"):
             self.assertIn(option, ffmpeg_commands)
         self.assertIn("libavcodec.so.62", ffmpeg_commands)
-        self.assertIn("ffmpeg version 8.1.2", ffmpeg_commands)
+        self.assertIn("ffmpeg version 8.1.4", ffmpeg_commands)
 
         placebo = self.module_by_name["libplacebo"]
         self.assertEqual(placebo["sources"][0]["tag"], "v7.387.0")
@@ -138,10 +138,10 @@ class FlatpakManifestTests(unittest.TestCase):
     def test_libdovi_source_and_cargo_inputs_are_pinned(self):
         libdovi = self.module_by_name["libdovi"]
         source = libdovi["sources"][0]
-        self.assertEqual(source["url"], "https://static.crates.io/crates/dolby_vision/dolby_vision-3.3.2.crate")
-        self.assertEqual(source["sha256"], "533d9f32336f4d03822e87fcee32277fd4a52e3f1278549bf42c8b28e3b0f798")
+        self.assertEqual(source["url"], "https://static.crates.io/crates/dolby_vision/dolby_vision-3.4.0.crate")
+        self.assertEqual(source["sha256"], "9a5f4ca7214c0353837ad9f9f7ac48df4da212aa0333b1adf5a515f1bae1e171")
         self.assertEqual(source["archive-type"], "tar-gzip")
-        self.assertIn("cargo-sources-dolby_vision-3.3.2.json", libdovi["sources"])
+        self.assertIn("cargo-sources-dolby_vision-3.4.0.json", libdovi["sources"])
         commands = " ".join(libdovi["build-commands"])
         self.assertIn("--frozen --offline", commands)
         self.assertIn("--features capi", commands)
@@ -168,8 +168,8 @@ class FlatpakManifestTests(unittest.TestCase):
             for cargo_source in self.cargo_sources
             if cargo_source.get("dest-filename") == "config"
         ]
-        self.assertEqual(len(archive_sources), 83)
-        self.assertEqual(len(checksum_sources), 83)
+        self.assertEqual(len(archive_sources), 89)
+        self.assertEqual(len(checksum_sources), 89)
         self.assertEqual(len(config_sources), 1)
         self.assertIn("replace-with = \"vendored-sources\"", config_sources[0]["contents"])
 
@@ -180,7 +180,7 @@ class FlatpakManifestTests(unittest.TestCase):
             self.assertRegex(cargo_source["sha256"], r"^[0-9a-f]{64}$")
             self.assertTrue(cargo_source["dest"].startswith("cargo/vendor/"))
         archive_destinations = {source["dest"] for source in archive_sources}
-        self.assertEqual(len(archive_destinations), 83)
+        self.assertEqual(len(archive_destinations), 89)
         self.assertEqual(
             {source["dest"] for source in checksum_sources},
             archive_destinations,
@@ -191,9 +191,11 @@ class FlatpakManifestTests(unittest.TestCase):
             "1bc2832c24239b0141d5674bb9174f9d68a8b5b3f2753311927c172ca46f7e9c",
         )
         self.assertEqual(
-            sources["https://static.crates.io/crates/libc/libc-0.2.172.crate"],
-            "d750af042f7ef4f724306de029d18836c26c1765a54a6a3f094cbd23a7267ffa",
+            sources["https://static.crates.io/crates/libc/libc-0.2.186.crate"],
+            "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66",
         )
+        for mod_name in ("libdvdread", "libdvdnav", "libbluray"):
+            self.assertIn(mod_name, self.module_by_name)
 
     def test_gpu_next_is_the_gsettings_default(self):
         schema = SCHEMA_PATH.read_text(encoding="utf-8")
