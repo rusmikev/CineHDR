@@ -73,12 +73,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/mpv-player/mpv.git",
-                    "tag": "v0.41.0",
-                    "commit": "41f6a645068483470267271e1d09966ca3b9f413"
-                },
-                {
-                    "type": "patch",
-                    "path": "fix-screenshots.diff"
+                    "commit": "9880c3f7a5071cc4a7808b8f24e33cc14c63b93a"
                 }
             ],
             "modules": [
@@ -171,14 +166,14 @@
                         "make install",
                         "test -e /app/lib/libavcodec.so.62",
                         "test -e /app/lib/libavutil.so.60",
-                        "/app/bin/ffmpeg -version 2>/dev/null | grep -m1 -F 'ffmpeg version 8.1.2 '",
+                        "/app/bin/ffmpeg -version 2>/dev/null | grep -m1 -F 'ffmpeg version 8.1.4 '",
                         "pkg-config --atleast-version=62 libavcodec"
                     ],
                     "sources": [
                         {
                             "type": "archive",
-                            "url": "https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz",
-                            "sha256": "464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c"
+                            "url": "https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz",
+                            "sha256": "8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac"
                         }
                     ]
                 },
@@ -196,16 +191,16 @@
                         "cargo cbuild --frozen --offline --release --features capi",
                         "cargo cinstall --frozen --offline --release --features capi --prefix=/app --libdir=/app/lib",
                         "test -e /app/lib/libdovi.so.3",
-                        "pkg-config --atleast-version=3.3.2 dovi"
+                        "pkg-config --atleast-version=3.4.0 dovi"
                     ],
                     "sources": [
                         {
                             "type": "archive",
                             "archive-type": "tar-gzip",
-                            "url": "https://static.crates.io/crates/dolby_vision/dolby_vision-3.3.2.crate",
-                            "sha256": "533d9f32336f4d03822e87fcee32277fd4a52e3f1278549bf42c8b28e3b0f798"
+                            "url": "https://static.crates.io/crates/dolby_vision/dolby_vision-3.4.0.crate",
+                            "sha256": "9a5f4ca7214c0353837ad9f9f7ac48df4da212aa0333b1adf5a515f1bae1e171"
                         },
-                        "cargo-sources-dolby_vision-3.3.2.json"
+                        "cargo-sources-dolby_vision-3.4.0.json"
                     ]
                 },
                 {
@@ -237,6 +232,79 @@
                             }
                         }
                     ]
+                },
+                {
+                    "name": "libdvdread",
+                    "buildsystem": "meson",
+                    "sources": [
+                        {
+                            "type": "archive",
+                            "url": "https://download.videolan.org/pub/videolan/libdvdread/7.1.1/libdvdread-7.1.1.tar.xz",
+                            "sha256": "a0d47876548bec806774bbf8dbf20bb19ba139464383156b32eb8e59915b90a9",
+                            "x-checker-data": {
+                                "type": "html",
+                                "url": "https://download.videolan.org/pub/videolan/libdvdread/last/",
+                                "version-pattern": "libdvdread-([\\w.]+)\\.tar\\.",
+                                "url-template": "https://download.videolan.org/pub/videolan/libdvdread/$version/libdvdread-$version.tar.xz"
+                            }
+                        }
+                    ],
+                    "modules": [
+                        {
+                            "name": "libdvdcss",
+                            "buildsystem": "meson",
+                            "sources": [
+                                {
+                                    "type": "archive",
+                                    "url": "https://download.videolan.org/pub/libdvdcss/1.6.0/libdvdcss-1.6.0.tar.xz",
+                                    "sha256": "7ea556c846b7bfc32d47b41cae56d1863a6b6d5f706bb162778d6f298490977c",
+                                    "x-checker-data": {
+                                        "type": "anitya",
+                                        "project-id": 5568,
+                                        "url-template": "https://download.videolan.org/pub/libdvdcss/$version/libdvdcss-$version.tar.xz"
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "name": "libdvdnav",
+                    "buildsystem": "meson",
+                    "sources": [
+                        {
+                            "type": "archive",
+                            "url": "https://download.videolan.org/pub/videolan/libdvdnav/7.0.0/libdvdnav-7.0.0.tar.xz",
+                            "sha256": "a2a18f5ad36d133c74bf9106b6445806fa253b09141a46392550394b647b221e",
+                            "x-checker-data": {
+                                "type": "html",
+                                "url": "https://download.videolan.org/pub/videolan/libdvdnav/last/",
+                                "version-pattern": "libdvdnav-([\\w.]+)\\.tar\\.",
+                                "url-template": "https://download.videolan.org/pub/videolan/libdvdnav/$version/libdvdnav-$version.tar.xz"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "libbluray",
+                    "buildsystem": "meson",
+                    "config-opts": [
+                        "-Dbdj_jar=disabled",
+                        "-Denable_tools=false"
+                    ],
+                    "sources": [
+                        {
+                            "sha256": "f676408e91a5d321abf8b8d4dfdae36205c297dab5c54c3ec519639025f474a2",
+                            "type": "archive",
+                            "url": "https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz",
+                            "x-checker-data": {
+                                "type": "html",
+                                "url": "https://download.videolan.org/pub/videolan/libbluray/last/",
+                                "version-pattern": "libbluray-([\\w.]+)\\.tar\\.",
+                                "url-template": "https://download.videolan.org/pub/videolan/libbluray/$version/libbluray-$version.tar.xz"
+                            }
+                        }
+                    ]
                 }
             ]
         },
@@ -252,8 +320,8 @@
                     "sources": [
                         {
                             "type": "archive",
-                            "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip",
-                            "sha256": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609",
+                            "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip",
+                            "sha256": "96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909",
                             "only-arches": [
                                 "x86_64"
                             ],
@@ -265,8 +333,8 @@
                         },
                         {
                             "type": "archive",
-                            "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip",
-                            "sha256": "d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905",
+                            "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip",
+                            "sha256": "038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1",
                             "only-arches": [
                                 "aarch64"
                             ],
@@ -287,8 +355,8 @@
                     "sources": [
                         {
                             "type": "file",
-                            "url": "https://files.pythonhosted.org/packages/e3/bd/520769863744b669440a924271a6159ddd82ad5ae26b4ac4d4b69e9f8d44/yt_dlp_ejs-0.8.0-py3-none-any.whl",
-                            "sha256": "79300e5fca7f937a1eeede11f0456862c1b41107ce1d726871e0207424f4bdb4",
+                            "url": "https://files.pythonhosted.org/packages/96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl",
+                            "sha256": "26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b",
                             "x-checker-data": {
                                 "type": "pypi",
                                 "name": "yt-dlp-ejs",
@@ -311,8 +379,8 @@
                 {
                     "type": "git",
                     "url": "https://github.com/yt-dlp/yt-dlp.git",
-                    "tag": "2026.10.21",
-                    "commit": "6ccd977303412151ee23352c6257dd658ffc1987",
+                    "tag": "2026.12.12",
+                    "commit": "86991dfea6bcfd83eb25c29579026f60460aed13",
                     "x-checker-data": {
                         "type": "git",
                         "tag-pattern": "^([\\d.]+)$"

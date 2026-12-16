@@ -10,9 +10,10 @@ from typing import Any, cast
 import gi
 import mpv
 
+gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk
+from gi.repository import Adw, Gdk, Gtk
 
 from .mpv_gl_area import ThumbPreviewGLArea
 from .utils import format_time, get_window_w_h
@@ -144,14 +145,6 @@ def setup_playback_control_widgets(win: Any) -> None:
     for btn in buttons:
         popover = btn.props.popover
         popover.connect("closed", win.hide_ui_timeout)
-        if (
-            btn == win.subtitles_menu_btn
-            or btn == win.audio_tracks_menu_btn
-            or btn == win.video_tracks_menu_btn
-            or btn == win.chapters_menu_btn
-        ):
-            scrolled_w = popover.get_first_child().get_first_child()
-            scrolled_w.set_max_content_height(422)
         if btn == win.open_menu_btn:
 
             def on_popv_closed(*args):
@@ -160,11 +153,36 @@ def setup_playback_control_widgets(win: Any) -> None:
 
             popover.connect("closed", on_popv_closed)
 
+    win._resize_bounds = (0, 0, 0, 0)
+    win._resize_anim = Adw.TimedAnimation(
+        widget=win,
+        value_to=1.0,
+        duration=500,
+        easing=Adw.Easing.EASE_IN_OUT,
+        target=Adw.CallbackAnimationTarget.new(
+            lambda t: win.set_default_size(
+                round(Adw.lerp(win._resize_bounds[0], win._resize_bounds[2], t)),
+                round(Adw.lerp(win._resize_bounds[1], win._resize_bounds[3], t)),
+            )
+        ),
+    )
+    win._resize_anim.connect(
+        "done", lambda *a: win.set_gravity(Gtk.WindowGravity.TOP_START)
+    )
+
+
+def animate_resize(win: Any, prev_w: int, prev_h: int, new_w: int, new_h: int) -> None:
+    """Animate window resize smoothly around center gravity."""
+    win.set_gravity(Gtk.WindowGravity.CENTER)
+    win._resize_bounds = (prev_w, prev_h, new_w, new_h)
+    win._resize_anim.reset()
+    win._resize_anim.play()
+
 
 def set_window_size_and_present(
-    win: Any, width: float = 1920, height: float = 1080
+    win: Any, width: float = 1920, height: float = 1080, present: bool = True
 ) -> None:
-    """Scale small videos up, apply target default window size, and present once."""
+    """Scale small videos up, apply target default window size, and present or animate resize."""
     scale_tiers = (
         (144, 1.6666),
         (240, 1.50),
@@ -179,9 +197,18 @@ def set_window_size_and_present(
             break
 
     new_w, new_h = get_window_w_h(win, width, height)
-    win.set_default_size(new_w, new_h)
-    win.present()
-    win._presented = True
+
+    if present:
+        if win._presented:
+            return
+        win.set_default_size(new_w, new_h)
+        win.present()
+        win._presented = True
+        return
+
+    prev_w = win.get_width()
+    prev_h = win.get_height()
+    animate_resize(win, prev_w, prev_h, new_w, new_h)
 
 
 def setup_thumb_preview(win: Any) -> None:
@@ -194,8 +221,9 @@ def setup_thumb_preview(win: Any) -> None:
         win.thumb_area.realize()
 
     v_width, v_height = 1280, 720
+    win._is_audio = win.mpv.vid is False
     try:
-        if win.mpv.vid:
+        if not win._is_audio:
             win.mpv.wait_for_property("width", timeout=2)
             win.mpv.wait_for_property("height", timeout=2)
             v_width = cast(int, win.mpv.width)
@@ -457,6 +485,23 @@ def update_loop_state(win: Any) -> None:
 
     win.loop_btn.set_icon_name(icon)
     win.loop_btn.set_tooltip_text(tooltip)
+
+
+def show_icon_indicator(win: Any) -> None:
+    """Briefly show the OSD icon indicator overlay when active."""
+    from . import window as win_mod
+
+    try:
+        if win.mpv.idle_active or win._click_delay_id:
+            return
+    except mpv.ShutdownError:
+        pass
+
+    if not win._hide_icon_indicator:
+        win.revealer_icon_indicator.set_reveal_child(True)
+        win_mod.timeout_add_once(
+            385, win.revealer_icon_indicator.set_reveal_child, False
+        )
 
 
 def on_loop_toggled(win: Any) -> None:

@@ -56,8 +56,8 @@ def fixture_provenance(mode: str) -> dict:
         "dimensions": {"width": generate_patterns.WIDTH, "height": generate_patterns.HEIGHT},
         "fps": generate_patterns.FPS,
         "frame_count": generate_patterns.FRAME_COUNT,
-        "ffmpeg_version": "ffmpeg version 8.1.2",
-        "ffprobe_version": "ffprobe version 8.1.2",
+        "ffmpeg_version": "ffmpeg version 8.1.4",
+        "ffprobe_version": "ffprobe version 8.1.4",
         "sha256": "0" * 64,
         "stream": stream,
         "patches": generate_patterns.serialized_patches(spec),
@@ -492,7 +492,7 @@ class TestFixtureMathAndLayout(unittest.TestCase):
             with mock.patch.object(generate_patterns.shutil, "which", return_value="/usr/bin/mock"), \
                  mock.patch.object(generate_patterns, "_run_checked", side_effect=fake_run_checked), \
                  mock.patch.object(generate_patterns, "ffprobe_stream", return_value=dict(expected_stream)), \
-                 mock.patch.object(generate_patterns, "tool_version", side_effect=lambda exe: f"{exe} version 8.1.2 "):
+                 mock.patch.object(generate_patterns, "tool_version", side_effect=lambda exe: f"{exe} version 8.1.4 "):
                 result = generate_patterns.ensure_fixture("wcg-sdr", cache_dir)
 
             self.assertEqual(result["mode"], "wcg-sdr")
@@ -569,7 +569,7 @@ class TestFixtureMathAndLayout(unittest.TestCase):
             with mock.patch.object(generate_patterns.shutil, "which", return_value="/usr/bin/mock"), \
                  mock.patch.object(generate_patterns, "_run_checked", side_effect=fake_run_checked), \
                  mock.patch.object(generate_patterns, "ffprobe_stream", return_value=dict(expected_stream)), \
-                 mock.patch.object(generate_patterns, "tool_version", side_effect=lambda exe: f"{exe} version 8.1.2 "):
+                 mock.patch.object(generate_patterns, "tool_version", side_effect=lambda exe: f"{exe} version 8.1.4 "):
                 result = generate_patterns.ensure_fixture("hlg", cache_dir)
             self.assertEqual(result["mode"], "hlg")
             self.assertEqual(result["stream"]["color_primaries"], "bt2020")

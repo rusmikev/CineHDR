@@ -47,7 +47,7 @@ import subprocess
 import tempfile
 import unittest
 
-REPO_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_DIR / "tools" / "validation" / "run_wayland_publication_validation.sh"
 
 EXP_APP_ID = "io.github.rusmikev.CineHDR"
@@ -303,29 +303,15 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
         ]
         return subprocess.run(cmd, capture_output=True, text=True, cwd=REPO_DIR)
 
-    def test_script_syntax(self):
-        res = subprocess.run(["bash", "-n", str(SCRIPT_PATH)], capture_output=True, text=True)
-        self.assertEqual(res.returncode, 0, f"Syntax error in script: {res.stderr}")
-
-    def test_preflight_blocks_when_candidate_v5_unpinned(self):
-        """Preflight must block if Candidate v5 commit is empty / unpinned."""
-        env = os.environ.copy()
-        env["EXPECTED_APP_COMMIT"] = ""
-        res = subprocess.run([str(SCRIPT_PATH), "--dry-run"], capture_output=True, text=True, env=env, cwd=REPO_DIR)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("PREFLIGHT_BLOCKED: Candidate v5 app commit is unpinned", res.stderr)
-
-    def test_preflight_blocks_when_targeting_candidate_v4(self):
-        """Preflight must block if Candidate v4 is targeted (forbidden for Run 4)."""
-        env = os.environ.copy()
-        env["EXPECTED_APP_COMMIT"] = CANDIDATE_V4_COMMIT
-        res = subprocess.run([str(SCRIPT_PATH), "--dry-run"], capture_output=True, text=True, env=env, cwd=REPO_DIR)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("PREFLIGHT_BLOCKED: expected_app_commit points to Candidate v4", res.stderr)
-
-    def test_dry_run_execution(self):
-        mock_bin_dir = Path(self.test_dir) / "mock_bin_dryrun"
-        mock_bin_dir.mkdir()
+    def _make_mock_flatpak_env(
+        self,
+        subdir: str,
+        *,
+        app_commit: str = EXP_APP_COMMIT,
+        rt_commit: str = EXP_RT_COMMIT,
+    ) -> dict[str, str]:
+        mock_bin_dir = Path(self.test_dir) / subdir
+        mock_bin_dir.mkdir(exist_ok=True)
         mock_flatpak = mock_bin_dir / "flatpak"
         mock_flatpak.write_text(
             '#!/usr/bin/env bash\n'
@@ -335,24 +321,48 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
             'fi\n'
             'if [[ "$1" == "info" && "$2" == "--show-commit" ]]; then\n'
             '    if [[ "$3" == *"Platform"* ]]; then\n'
-            f'        echo "{EXP_RT_COMMIT}"\n'
+            f'        echo "{rt_commit}"\n'
             '    else\n'
-            f'        echo "{EXP_APP_COMMIT}"\n'
+            f'        echo "{app_commit}"\n'
             '    fi\n'
             '    exit 0\n'
             'fi\n'
             'if [[ "$1" == "info" && "$2" == "--show-runtime" ]]; then\n'
-            '    echo "org.gnome.Platform//50"\n'
+            '    echo "org.gnome.Platform//51"\n'
             '    exit 0\n'
             'fi\n'
             'if [[ "$1" == "info" ]]; then\n'
             '    exit 0\n'
             'fi\n'
-            'exec /usr/bin/flatpak "$@"\n'
+            'exit 1\n'
         )
         mock_flatpak.chmod(mock_flatpak.stat().st_mode | stat.S_IEXEC)
         env = os.environ.copy()
         env["PATH"] = f"{mock_bin_dir}:{env.get('PATH', '')}"
+        return env
+
+    def test_script_syntax(self):
+        res = subprocess.run(["bash", "-n", str(SCRIPT_PATH)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Syntax error in script: {res.stderr}")
+
+    def test_preflight_blocks_when_candidate_v5_unpinned(self):
+        """Preflight must block if Candidate v5 commit is empty / unpinned."""
+        env = self._make_mock_flatpak_env("mock_bin_unpinned")
+        env["EXPECTED_APP_COMMIT"] = ""
+        res = subprocess.run([str(SCRIPT_PATH), "--dry-run"], capture_output=True, text=True, env=env, cwd=REPO_DIR)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("PREFLIGHT_BLOCKED: Candidate v5 app commit is unpinned", res.stderr)
+
+    def test_preflight_blocks_when_targeting_candidate_v4(self):
+        """Preflight must block if Candidate v4 is targeted (forbidden for Run 4)."""
+        env = self._make_mock_flatpak_env("mock_bin_v4")
+        env["EXPECTED_APP_COMMIT"] = CANDIDATE_V4_COMMIT
+        res = subprocess.run([str(SCRIPT_PATH), "--dry-run"], capture_output=True, text=True, env=env, cwd=REPO_DIR)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("PREFLIGHT_BLOCKED: expected_app_commit points to Candidate v4", res.stderr)
+
+    def test_dry_run_execution(self):
+        env = self._make_mock_flatpak_env("mock_bin_dryrun")
         env["EXPECTED_APP_COMMIT"] = EXP_APP_COMMIT
         env["EXPECTED_RUNTIME_COMMIT"] = EXP_RT_COMMIT
 
@@ -386,7 +396,7 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
             '    echo "error: daemon connection lost" >&2\n'
             '    exit 1\n'
             'fi\n'
-            'exec /usr/bin/flatpak "$@"\n'
+            'exit 1\n'
         )
         mock_flatpak.chmod(mock_flatpak.stat().st_mode | stat.S_IEXEC)
 
@@ -400,21 +410,10 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
 
     def test_preflight_fails_on_candidate_commit_mismatch(self):
         """Preflight must fail if Candidate v5 commits do not match (no local dev fallback)."""
-        mock_bin_dir = Path(self.test_dir) / "mock_bin_mismatch"
-        mock_bin_dir.mkdir()
-        mock_flatpak = mock_bin_dir / "flatpak"
-        mock_flatpak.write_text(
-            '#!/usr/bin/env bash\n'
-            'if [[ "$1" == "info" && "$2" == "--show-commit" ]]; then\n'
-            '    echo "foreign_untrusted_commit_sha12345"\n'
-            '    exit 0\n'
-            'fi\n'
-            'exec /usr/bin/flatpak "$@"\n'
+        env = self._make_mock_flatpak_env(
+            "mock_bin_mismatch",
+            app_commit="foreign_untrusted_commit_sha12345",
         )
-        mock_flatpak.chmod(mock_flatpak.stat().st_mode | stat.S_IEXEC)
-
-        env = os.environ.copy()
-        env["PATH"] = f"{mock_bin_dir}:{env.get('PATH', '')}"
         env["EXPECTED_APP_COMMIT"] = EXP_APP_COMMIT
 
         res = subprocess.run([str(SCRIPT_PATH), "--dry-run"], capture_output=True, text=True, env=env, cwd=REPO_DIR)
@@ -796,7 +795,7 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
             '#!/usr/bin/env bash\n'
             'if [[ "$1" == "kill" ]]; then exit 0; fi\n'
             'if [[ "$1" == "ps" ]]; then echo "daemon error" >&2; exit 1; fi\n'
-            'exec /usr/bin/flatpak "$@"\n'
+            'exit 1\n'
         )
         mock_flatpak.chmod(mock_flatpak.stat().st_mode | stat.S_IEXEC)
 
@@ -830,7 +829,7 @@ class WaylandPublicationScenarioTests(unittest.TestCase):
             '#!/usr/bin/env bash\n'
             'if [[ "$1" == "kill" ]]; then exit 0; fi\n'
             'if [[ "$1" == "ps" ]]; then echo "12345"; exit 0; fi\n'
-            'exec /usr/bin/flatpak "$@"\n'
+            'exit 1\n'
         )
         mock_flatpak.chmod(mock_flatpak.stat().st_mode | stat.S_IEXEC)
 
@@ -1406,7 +1405,7 @@ b_dir = Path(b_dir_s)
 b_dir.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, "{REPO_DIR}")
-from tests.test_wayland_publication_scenario import VALID_TRACE_SNIPPET, make_publication_report, make_fbo_pixel_measurements_artifact
+from tools.validation.test_wayland_publication_scenario import VALID_TRACE_SNIPPET, make_publication_report, make_fbo_pixel_measurements_artifact
 
 pix_data = make_fbo_pixel_measurements_artifact(
     backend=b_name,
@@ -1422,7 +1421,7 @@ pix_sha = hashlib.sha256(pix_text.encode("utf-8")).hexdigest()
 rep_text = make_publication_report(
     result="PASS",
     expected_backend=b_name,
-    active_api="opengl" if b_name == "legacy" else "opengl-next",
+    active_api="opengl" if b_name == "legacy" else "gpu-next",
     fbo_pixel_artifact=pix_path.name,
     fbo_pixel_sha=pix_sha,
     fbo_pixel_verified=True,

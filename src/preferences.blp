@@ -80,8 +80,8 @@ template $Preferences: Adw.Dialog {
 				title: _("Video");
 
 				Adw.SwitchRow renderer_row {
-					title: _("GPU Next (Experimental)");
-					subtitle: _("Applies to HDR and SDR video. Restart CineHDR to apply.");
+					title: _("GPU Next");
+					subtitle: _("Default renderer for HDR and SDR video. Disable to use legacy OpenGL. Restart CineHDR to apply.");
 				}
 			}
 
@@ -96,6 +96,11 @@ template $Preferences: Adw.Dialog {
 
 				Adw.SwitchRow normalize_volume_row {
 					title: _("Normalize Volume");
+				}
+
+				Adw.SwitchRow auto_resize_row {
+					title: _("Auto Window Resize");
+					subtitle: _("Adapt window size when changing videos");
 				}
 
 				Adw.SwitchRow offload_row {
@@ -218,10 +223,6 @@ template $Preferences: Adw.Dialog {
 						label: "$FONT";
 						wrap: true;
 						natural-wrap-mode: none;
-
-						styles [
-							"heading",
-						]
 					}
 
 					Button reset_sub_font {

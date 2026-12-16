@@ -19,7 +19,10 @@
 
 from collections.abc import Mapping, Sequence
 import ctypes
+from functools import lru_cache
+import gettext
 import importlib
+import json
 import logging
 import os
 from typing import Any
@@ -142,6 +145,33 @@ def is_local_path(path):
     parsed = urlparse(str(path))
     s = parsed.scheme
     return bool(not s or s == "file" or len(s) == 1)
+
+
+_timers = {}
+
+
+def idle_add_once_debounced(func, *args, delay_ms=75, **kwargs):
+    def schedule():
+        if timer_id := _timers.pop(func, None):
+            GLib.source_remove(timer_id)
+
+        def run():
+            _timers.pop(func, None)
+            func(*args, **kwargs)
+            return GLib.SOURCE_REMOVE
+
+        _timers[func] = GLib.timeout_add(delay_ms, run)
+        return GLib.SOURCE_REMOVE
+
+    GLib.idle_add(schedule)
+
+
+def cancel_debounced(func) -> bool:
+    """Cancel any pending debounced timer scheduled for ``func``."""
+    if timer_id := _timers.pop(func, None):
+        GLib.source_remove(timer_id)
+        return True
+    return False
 
 
 def _run_once(func, *args, **kwargs):
@@ -329,6 +359,37 @@ def append_modifiers(key_state, mods: list):
     if key_state & Gdk.ModifierType.META_MASK:
         mods.append("Meta")
 
+@lru_cache(maxsize=1)
+def _load_iso639_map() -> dict[str, str]:
+    try:
+        with open("/usr/share/iso-codes/json/iso_639-2.json", encoding="utf-8") as f:
+            entries = json.load(f).get("639-2", [])
+
+        mapping: dict[str, str] = {}
+
+        for entry in entries:
+            if not (name := (entry.get("name") or "").split(";", 1)[0]):
+                continue
+            for key in ("alpha_2", "alpha_3", "bibliographic"):
+                if code := entry.get(key):
+                    mapping[code.lower()] = name
+
+        return mapping
+    except Exception:
+        logger.exception("_load_iso639_map failed")
+        return {}
+
+
+def resolve_lang_name(lang: str | None) -> str | None:
+    if not lang:
+        return None
+
+    base_code = lang.strip().lower().replace("_", "-").split("-", 1)[0]
+
+    if not (name := _load_iso639_map().get(base_code)):
+        return None
+
+    return gettext.dgettext("iso_639-2", name)
 class PrimaryClick:
     PLAY_PAUSE = 0
     FOCUS_PLAY_PAUSE = 1

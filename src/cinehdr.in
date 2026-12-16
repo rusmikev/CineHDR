@@ -45,11 +45,16 @@ except:
 
 if __name__ == '__main__':
     # Must precede every Gtk/Adw/Gdk import: PyGObject initializes GTK on
-    # import and GDK reads GDK_DEBUG exactly once (see gtk_cm_policy).
-    from cinehdr.gtk_cm_policy import apply_color_mgmt_opt_in, apply_gsk_renderer_policy
+    # import and GDK reads GDK_DEBUG/DRI_PRIME during setup (see gtk_cm_policy).
+    from cinehdr.gtk_cm_policy import (
+        apply_color_mgmt_opt_in,
+        apply_dri_prime_policy,
+        apply_gsk_renderer_policy,
+    )
     apply_color_mgmt_opt_in(os.environ, sys.argv,
                             gtk_initialized='gi.repository.Gtk' in sys.modules,
                             default_enabled=True)
+    apply_dri_prime_policy(os.environ)
     apply_gsk_renderer_policy(os.environ)
 
     import gi

@@ -25,6 +25,7 @@ from gettext import ngettext
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
+import mpv
 from .utils import idle_add_once, is_local_path, timeout_add_once
 
 logger = logging.getLogger(__name__)
@@ -98,7 +99,6 @@ class Playlist(Adw.Dialog):
             path = obj.item.get("filename")
             name_with_ext = os.path.basename(path)
             file_title = os.path.splitext(name_with_ext)[0]
-            file_title = GLib.markup_escape_text(file_title)
             title = obj.item.get("title") or obj.title or file_title
             title = remove_diacritics(title).lower()
 
@@ -267,22 +267,31 @@ class Playlist(Adw.Dialog):
                     icon_name = "cine-image-x-generic-symbolic"
                 elif content_type == "mpv-url":
                     icon_name = "cine-globe-symbolic"
+                elif (
+                    "application/vnd.efi.iso" in content_type
+                    or "application/x-iso9660-image" in content_type
+                    or "application/x-cd-image" in content_type
+                ):
+                    icon_name = "cine-iso-symbolic"
                 elif content_type == "error":
                     icon_name = "cine-warning-symbolic"
 
             list_item.title.set_text(file_title)
+            obj.title = file_title
             dir = GLib.markup_escape_text(dir)
             file_title = GLib.markup_escape_text(file_title)
             list_item.title.set_tooltip_markup(f"<b>{dir}</b>\n{file_title}")
             list_item.icon.set_from_icon_name(icon_name)
-            obj.title = file_title
 
         def set_playing_item(obj, _pspec):
             list_item.playing_icon.props.visible = obj.playing
             row = list_item.get_child()
             if obj.playing:
                 row.add_css_class("playing-item-playlist")
-                set_item(self._mpv.playlist[obj.position])
+                try:
+                    set_item(self._mpv.playlist[obj.position])
+                except mpv.ShutdownError:
+                    pass
             else:
                 row.remove_css_class("playing-item-playlist")
 
@@ -323,6 +332,7 @@ class Playlist(Adw.Dialog):
 
     def _on_drop(self, _target, value, _x, _y):
         items: list[Gio.File] | list[str] = []
+        accepted = False
 
         if isinstance(value, Gdk.FileList):
             items = value.get_files()
@@ -337,29 +347,46 @@ class Playlist(Adw.Dialog):
 
                 if is_url:
                     self._mpv.loadfile(path, "append-play")
+                    accepted = True
                     continue
-                else:
+                try:
                     info = item.query_info(
                         "standard::content-type,standard::type",
                         Gio.FileQueryInfoFlags.NONE,
                         None,
                     )
+                except GLib.Error as e:
+                    logger.exception("Drop failed")
+                    toast = Adw.Toast.new(_("File Error") + f": {e.message}")
+                    self.toast_overlay.add_toast(toast)
+                    continue
 
                 file_type = info.get_file_type()
                 mime_type = info.get_content_type() or ""
 
                 if file_type == Gio.FileType.DIRECTORY:
                     self._mpv.loadfile(path, "append-play")
+                    accepted = True
                     continue
 
-                valid_types = ("video/", "audio/", "image/")
+                valid_types = (
+                    "video/",
+                    "audio/",
+                    "image/",
+                    "application/vnd.efi.iso",
+                    "application/x-iso9660-image",
+                    "application/x-cd-image",
+                )
                 if mime_type.startswith(valid_types):
                     self._mpv.loadfile(path, "append-play")
+                    accepted = True
 
             elif isinstance(item, str):  # URL string
                 self._mpv.loadfile(item, "append-play")
+                accepted = True
 
         self.spinner.set_visible(False)
+        return accepted
 
     def _on_row_drag_prepare(self, _source, _x, _y, list_item):
         index = list_item.get_item().position
@@ -371,7 +398,7 @@ class Playlist(Adw.Dialog):
     def _on_row_drop(self, _target, source_index, _x, _y, list_item):
         dest_index = list_item.get_item().position
         if source_index == dest_index:
-            return
+            return True
 
         if source_index < dest_index:
             self._mpv.command("playlist-move", source_index, dest_index + 1)
@@ -379,6 +406,7 @@ class Playlist(Adw.Dialog):
             self._mpv.command("playlist-move", source_index, dest_index)
 
         self._win.splice_playlist()
+        return True
 
     def _on_row_right_click(self, _gesture, _n_press, x, y, list_item, row):
         idx = list_item.get_item().position

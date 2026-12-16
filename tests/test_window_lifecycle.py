@@ -190,6 +190,7 @@ class TestWindowActionsAndInit(unittest.TestCase):
             "select-audio",
             "select-video",
             "select-chapter",
+            "select-edition",
             "add-sub-tracks",
             "add-audio-tracks",
             "add-playlist-files",
@@ -202,6 +203,7 @@ class TestWindowActionsAndInit(unittest.TestCase):
             "open-sub-menu",
             "open-audio-menu",
             "open-chapters-menu",
+            "clear-session",
             "save-session",
             "save-session-close",
             "quit",
@@ -339,7 +341,6 @@ class TestWindowMediaAndPlaylist(unittest.TestCase):
         ]
         win._update_track_menus(tracks)
 
-        self.assertTrue(win._is_audio)
         win.video_tracks_menu_btn.set_visible.assert_called_once_with(False)
         self.assertEqual(win.audio_tracks_menu.get_n_items(), 3)
         self.assertEqual(win.subtitles_menu.get_n_items(), 3)
@@ -355,7 +356,6 @@ class TestWindowMediaAndPlaylist(unittest.TestCase):
         ]
         win._update_track_menus(tracks)
 
-        self.assertFalse(win._is_audio)
         win.video_tracks_menu_btn.set_visible.assert_called_once_with(True)
         self.assertEqual(win.video_tracks_menu.get_n_items(), 2)
 
@@ -616,8 +616,11 @@ class TestWindowObserversAndCopyReportParity(unittest.TestCase):
             ("event", "file-loaded"),
             ("event", "end-file"),
             ("prop", "path"),
+            ("prop", "video-crop"),
             ("prop", "video-params/rotate"),
-            ("prop", "audio-params"),
+            ("prop", "video-out-params/dh"),
+            ("prop", "video-out-params/dw"),
+            ("prop", "vid"),
             ("prop", "playlist-count"),
             ("prop", "playlist-pos"),
             ("prop", "ab-loop-b"),
@@ -633,9 +636,10 @@ class TestWindowObserversAndCopyReportParity(unittest.TestCase):
             ("prop", "sid"),
             ("prop", "aid"),
             ("prop", "vid"),
-            ("prop", "track-list"),
-            ("prop", "playlist-pos"),
+            ("prop", "track-list/count"),
             ("prop", "chapter-list"),
+            ("prop", "edition-list"),
+            ("prop", "current-edition"),
             ("prop", "chapter"),
             ("prop", "pause"),
             ("prop", "idle-active"),
@@ -644,7 +648,6 @@ class TestWindowObserversAndCopyReportParity(unittest.TestCase):
             ("prop", "sid"),
             ("prop", "sub-visibility"),
             ("prop", "aid"),
-            ("prop", "vid"),
             ("prop", "video-zoom"),
             ("prop", "vo"),
             ("event", "shutdown"),
@@ -694,7 +697,7 @@ class TestWindowObserversAndCopyReportParity(unittest.TestCase):
 
         # vid == 0 clears video_area frame
         with patch("src.window.idle_add_once") as mock_idle:
-            props["vid"][1]("vid", False)
+            props["vid"][0]("vid", False)
         mock_idle.assert_any_call(win._video_area.clear_frame)
 
         # vo guard resets non-libmpv backend
@@ -803,6 +806,7 @@ class TestColdOpenRenderContextOrder(unittest.TestCase):
         calls = []
         win = _make_blank_window()
         win.app = SimpleNamespace(can_restore_session=True)
+        win.realize = lambda: calls.append("win.realize")
         win.ensure_video_render_context = lambda: calls.append("ensure_render_context")
         win.mpv = MagicMock()
         win.mpv.loadfile = lambda path, mode: calls.append(("loadfile", path, mode))
@@ -822,8 +826,8 @@ class TestColdOpenRenderContextOrder(unittest.TestCase):
         self.assertFalse(win.app.can_restore_session)
         for fn, args, kwargs in scheduled:
             fn(*args, **kwargs)
-        self.assertEqual(calls[0], "ensure_render_context")
-        self.assertEqual(calls[1][0], "loadfile")
+        self.assertEqual(calls[:2], ["win.realize", "ensure_render_context"])
+        self.assertEqual(calls[2][0], "loadfile")
 
     def test_rotate_observer_swaps_dimensions_and_dispatches_on_idle(self):
         win = _make_blank_window()

@@ -322,7 +322,7 @@ if "Compositor surface submission: unverified (GDK texture publication only)" no
 if f"Expected backend: {backend}" not in report_lines:
     sys.exit(f"FAIL: publication report expected backend mismatch: expected {backend}")
 
-exp_api = "opengl" if backend == "legacy" else "opengl-next"
+exp_api = "opengl" if backend == "legacy" else "gpu-next"
 if f"Active renderer API: {exp_api}" not in report_lines:
     sys.exit(f"FAIL: publication report active renderer API mismatch: expected {exp_api}")
 

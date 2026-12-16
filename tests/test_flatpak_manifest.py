@@ -1,4 +1,4 @@
-"""Static checks for the product and experimental gpu-next Flatpak manifests."""
+"""Static checks for the product Flatpak manifest."""
 
 import json
 import unittest
@@ -7,8 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.json"
-GPU_NEXT_MANIFEST_PATH = ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.gpu-next.json"
-CARGO_SOURCES_PATH = ROOT / "build-aux/flatpak/cargo-sources-dolby_vision-3.3.2.json"
+CARGO_SOURCES_PATH = ROOT / "build-aux/flatpak/cargo-sources-dolby_vision-3.4.0.json"
 SCHEMA_PATH = ROOT / "data/io.github.rusmikev.CineHDR.gschema.xml"
 
 
@@ -17,14 +16,9 @@ class FlatpakManifestTests(unittest.TestCase):
     def setUpClass(cls):
         with MANIFEST_PATH.open(encoding="utf-8") as manifest_file:
             cls.manifest = json.load(manifest_file)
-        with GPU_NEXT_MANIFEST_PATH.open(encoding="utf-8") as gpu_next_file:
-            cls.gpu_next_manifest = json.load(gpu_next_file)
         with CARGO_SOURCES_PATH.open(encoding="utf-8") as sources_file:
             cls.cargo_sources = json.load(sources_file)
         cls.libmpv = next(module for module in cls.manifest["modules"] if module["name"] == "libmpv")
-        cls.gpu_next_libmpv = next(
-            module for module in cls.gpu_next_manifest["modules"] if module["name"] == "libmpv"
-        )
         cls.modules = cls.libmpv["modules"]
         cls.module_by_name = {
             module["name"]: module for module in cls.modules if isinstance(module, dict)
@@ -37,23 +31,19 @@ class FlatpakManifestTests(unittest.TestCase):
         self.assertEqual(self.manifest["sdk"], "org.gnome.Sdk")
         self.assertIn("org.freedesktop.Sdk.Extension.rust-stable", self.manifest["sdk-extensions"])
 
-    def test_product_manifest_pins_upstream_mpv_v0_41_0_with_screenshot_patch(self):
+    def test_product_manifest_pins_official_upstream_mpv_gpu_next_commit(self):
         self.assertEqual(
             self.libmpv["sources"],
             [
                 {
                     "type": "git",
                     "url": "https://github.com/mpv-player/mpv.git",
-                    "tag": "v0.41.0",
-                    "commit": "41f6a645068483470267271e1d09966ca3b9f413",
-                },
-                {
-                    "type": "patch",
-                    "path": "fix-screenshots.diff",
+                    "commit": "9880c3f7a5071cc4a7808b8f24e33cc14c63b93a",
                 },
             ],
         )
-        self.assertTrue((ROOT / "build-aux/flatpak/fix-screenshots.diff").is_file())
+        self.assertFalse((ROOT / "build-aux/flatpak/fix-screenshots.diff").exists())
+        self.assertFalse((ROOT / "build-aux/flatpak/io.github.rusmikev.CineHDR.gpu-next.json").exists())
         self.assertFalse((ROOT / "build-aux/patches/mpv-gpu-next").exists())
         self.assertTrue(
             {
@@ -77,25 +67,6 @@ class FlatpakManifestTests(unittest.TestCase):
         ):
             self.assertIn(dependency, linkage_checks)
         self.assertNotIn("libplacebo.so.360", linkage_checks)
-
-    def test_gpu_next_manifest_isolates_lhc70000_fork_without_screenshot_patch(self):
-        self.assertEqual(self.gpu_next_manifest["id"], "io.github.rusmikev.CineHDR")
-        self.assertEqual(
-            self.gpu_next_libmpv["sources"],
-            [
-                {
-                    "type": "git",
-                    "url": "https://github.com/lhc70000/mpv.git",
-                    "branch": "libmpv-gpu-next",
-                    "commit": "97179bce7ed980c53647d6344916f632fe689e9e",
-                },
-            ],
-        )
-        self.assertNotIn("fix-screenshots.diff", json.dumps(self.gpu_next_libmpv["sources"]))
-        gpu_next_linkage = " ".join(self.gpu_next_libmpv["post-install"])
-        self.assertIn("libplacebo.so.387", gpu_next_linkage)
-        self.assertNotIn("libplacebo.so.360", gpu_next_linkage)
-        self.assertEqual(self.gpu_next_libmpv["modules"], self.libmpv["modules"])
 
     def test_pinned_dependency_order_and_features(self):
         names = [module["name"] for module in self.modules if isinstance(module, dict)]
@@ -147,13 +118,13 @@ class FlatpakManifestTests(unittest.TestCase):
 
         ffmpeg = self.module_by_name["ffmpeg"]
         ffmpeg_source = ffmpeg["sources"][0]
-        self.assertEqual(ffmpeg_source["url"], "https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz")
-        self.assertEqual(ffmpeg_source["sha256"], "464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c")
+        self.assertEqual(ffmpeg_source["url"], "https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz")
+        self.assertEqual(ffmpeg_source["sha256"], "8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac")
         ffmpeg_commands = " ".join(ffmpeg["build-commands"])
         for option in ("--enable-vaapi", "--enable-libdrm", "--enable-vulkan", "--disable-libplacebo"):
             self.assertIn(option, ffmpeg_commands)
         self.assertIn("libavcodec.so.62", ffmpeg_commands)
-        self.assertIn("ffmpeg version 8.1.2", ffmpeg_commands)
+        self.assertIn("ffmpeg version 8.1.4", ffmpeg_commands)
 
         placebo = self.module_by_name["libplacebo"]
         self.assertEqual(placebo["sources"][0]["tag"], "v7.387.0")
@@ -167,10 +138,10 @@ class FlatpakManifestTests(unittest.TestCase):
     def test_libdovi_source_and_cargo_inputs_are_pinned(self):
         libdovi = self.module_by_name["libdovi"]
         source = libdovi["sources"][0]
-        self.assertEqual(source["url"], "https://static.crates.io/crates/dolby_vision/dolby_vision-3.3.2.crate")
-        self.assertEqual(source["sha256"], "533d9f32336f4d03822e87fcee32277fd4a52e3f1278549bf42c8b28e3b0f798")
+        self.assertEqual(source["url"], "https://static.crates.io/crates/dolby_vision/dolby_vision-3.4.0.crate")
+        self.assertEqual(source["sha256"], "9a5f4ca7214c0353837ad9f9f7ac48df4da212aa0333b1adf5a515f1bae1e171")
         self.assertEqual(source["archive-type"], "tar-gzip")
-        self.assertIn("cargo-sources-dolby_vision-3.3.2.json", libdovi["sources"])
+        self.assertIn("cargo-sources-dolby_vision-3.4.0.json", libdovi["sources"])
         commands = " ".join(libdovi["build-commands"])
         self.assertIn("--frozen --offline", commands)
         self.assertIn("--features capi", commands)
@@ -197,8 +168,8 @@ class FlatpakManifestTests(unittest.TestCase):
             for cargo_source in self.cargo_sources
             if cargo_source.get("dest-filename") == "config"
         ]
-        self.assertEqual(len(archive_sources), 83)
-        self.assertEqual(len(checksum_sources), 83)
+        self.assertEqual(len(archive_sources), 89)
+        self.assertEqual(len(checksum_sources), 89)
         self.assertEqual(len(config_sources), 1)
         self.assertIn("replace-with = \"vendored-sources\"", config_sources[0]["contents"])
 
@@ -209,7 +180,7 @@ class FlatpakManifestTests(unittest.TestCase):
             self.assertRegex(cargo_source["sha256"], r"^[0-9a-f]{64}$")
             self.assertTrue(cargo_source["dest"].startswith("cargo/vendor/"))
         archive_destinations = {source["dest"] for source in archive_sources}
-        self.assertEqual(len(archive_destinations), 83)
+        self.assertEqual(len(archive_destinations), 89)
         self.assertEqual(
             {source["dest"] for source in checksum_sources},
             archive_destinations,
@@ -220,14 +191,16 @@ class FlatpakManifestTests(unittest.TestCase):
             "1bc2832c24239b0141d5674bb9174f9d68a8b5b3f2753311927c172ca46f7e9c",
         )
         self.assertEqual(
-            sources["https://static.crates.io/crates/libc/libc-0.2.172.crate"],
-            "d750af042f7ef4f724306de029d18836c26c1765a54a6a3f094cbd23a7267ffa",
+            sources["https://static.crates.io/crates/libc/libc-0.2.186.crate"],
+            "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66",
         )
+        for mod_name in ("libdvdread", "libdvdnav", "libbluray"):
+            self.assertIn(mod_name, self.module_by_name)
 
-    def test_legacy_remains_the_gsettings_default(self):
+    def test_gpu_next_is_the_gsettings_default(self):
         schema = SCHEMA_PATH.read_text(encoding="utf-8")
         self.assertIn('<key name="render-backend" enum="io.github.rusmikev.CineHDR.RenderBackend">', schema)
-        self.assertIn("<default>'legacy'</default>", schema)
+        self.assertIn("<default>'gpu-next'</default>", schema)
 
 
 if __name__ == "__main__":

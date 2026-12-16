@@ -22,12 +22,17 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import os
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from .utils import mpv_prop
 
 
 RENDER_BACKEND_ENV = "CINEHDR_RENDER_BACKEND"
+MPV_RENDER_API_TYPE_OPENGL = "opengl"
+MPV_RENDER_PARAM_RENDERER_ID = 23
+MPV_RENDER_RENDERER_GPU = "gpu"
+MPV_RENDER_RENDERER_GPU_NEXT = "gpu-next"
+MPV_RENDERER_MIN_CLIENT_API = (2, 7)
 
 
 class RenderBackend(str, Enum):
@@ -97,18 +102,18 @@ class DolbyVisionRenderCapability:
     reason: str
 
 
-PINNED_DOVI_MPV_REVISION = "g97179bce7"
-PINNED_DOVI_LIBPLACEBO_VERSION = "7.360.1"
-PINNED_DOVI_FFMPEG_VERSION = "8.1.2"
+PINNED_DOVI_MPV_REVISION = "g9880c3f7a"
+PINNED_DOVI_LIBPLACEBO_VERSION = "7.387.0"
+PINNED_DOVI_FFMPEG_VERSION = "8.1.4"
 
 
 T = TypeVar("T")
 
 
 def requested_backend(environ: Mapping[str, str] | None = None) -> RenderBackend:
-    """Return the requested backend, defaulting safely to legacy."""
+    """Return the requested backend, defaulting to official gpu-next."""
     source = os.environ if environ is None else environ
-    value = source.get(RENDER_BACKEND_ENV, RenderBackend.LEGACY.value).strip().lower()
+    value = source.get(RENDER_BACKEND_ENV, RenderBackend.GPU_NEXT.value).strip().lower()
     try:
         return RenderBackend(value)
     except ValueError as error:
@@ -182,7 +187,7 @@ def create_render_context(
     *,
     allow_gpu_next_fallback: bool = False,
 ) -> tuple[T, RenderBackendState]:
-    """Create a context using the requested API type.
+    """Create a context using the requested libmpv renderer ('gpu' or 'gpu-next').
 
     Development ``auto`` always has a legacy fallback. A saved ``gpu-next``
     preference may opt into the same one-time fallback via
@@ -191,46 +196,49 @@ def create_render_context(
     construction, never from the frame-rendering path.
     """
     if requested is RenderBackend.LEGACY:
-        return create("opengl"), RenderBackendState(requested, "opengl")
+        return (
+            create(MPV_RENDER_RENDERER_GPU),
+            RenderBackendState(requested, MPV_RENDER_API_TYPE_OPENGL),
+        )
 
     if requested is RenderBackend.GPU_NEXT:
         try:
-            context = create("opengl-next")
+            context = create(MPV_RENDER_RENDERER_GPU_NEXT)
         except Exception as error:
             if allow_gpu_next_fallback:
-                reason = f"opengl-next context creation failed: {error}"
+                reason = f"gpu-next context creation failed: {error}"
                 try:
-                    context = create("opengl")
+                    context = create(MPV_RENDER_RENDERER_GPU)
                 except Exception as legacy_error:
                     raise RenderBackendUnavailableError(
-                        "gpu-next preference could not create opengl-next or "
-                        f"legacy opengl render contexts; {reason}; legacy "
+                        "gpu-next preference could not create gpu-next or "
+                        f"legacy gpu render contexts; {reason}; legacy "
                         f"failure: {legacy_error}"
                     ) from legacy_error
                 return context, RenderBackendState(
-                    requested, "opengl", fallback_reason=reason
+                    requested, MPV_RENDER_API_TYPE_OPENGL, fallback_reason=reason
                 )
             raise RenderBackendUnavailableError(
                 "gpu-next was explicitly requested, but libmpv could not create "
-                f"an opengl-next render context: {error}"
+                f"a gpu-next render context: {error}"
             ) from error
-        return context, RenderBackendState(requested, "opengl-next")
+        return context, RenderBackendState(requested, MPV_RENDER_RENDERER_GPU_NEXT)
 
     try:
-        context = create("opengl-next")
+        context = create(MPV_RENDER_RENDERER_GPU_NEXT)
     except Exception as next_error:
-        reason = f"opengl-next context creation failed: {next_error}"
+        reason = f"gpu-next context creation failed: {next_error}"
         try:
-            context = create("opengl")
+            context = create(MPV_RENDER_RENDERER_GPU)
         except Exception as legacy_error:
             raise RenderBackendUnavailableError(
-                "auto backend could not create opengl-next or legacy opengl "
+                "auto backend could not create gpu-next or legacy gpu "
                 f"render contexts; {reason}; legacy failure: {legacy_error}"
             ) from legacy_error
         return context, RenderBackendState(
-            requested, "opengl", fallback_reason=reason
+            requested, MPV_RENDER_API_TYPE_OPENGL, fallback_reason=reason
         )
-    return context, RenderBackendState(requested, "opengl-next")
+    return context, RenderBackendState(requested, MPV_RENDER_RENDERER_GPU_NEXT)
 
 
 def render_target_spec(
@@ -306,18 +314,20 @@ def dolby_vision_render_capability(
 ) -> DolbyVisionRenderCapability:
     """Return conservative, version-qualified Dolby Vision path knowledge.
 
-    The accepted architecture review covers only the pinned local stack. An
-    ``opengl-next`` API name from another build is insufficient evidence
-    because the experimental Render API has no stable capability contract.
+    The accepted architecture review covers only the pinned official stack. A
+    ``gpu-next`` renderer name from another build is insufficient evidence
+    until pixel/color validation covers that stack.
     """
-    if active_api != "opengl-next":
+    if active_api != MPV_RENDER_RENDERER_GPU_NEXT:
         return DolbyVisionRenderCapability(False, "inactive-backend")
     if session_status != "active":
         return DolbyVisionRenderCapability(False, "renderer-not-active")
 
     values = runtime or {}
     mpv_version = str(values.get("mpv_version", ""))
-    libplacebo_version = str(values.get("libplacebo_version", "")).removeprefix("v")
+    libplacebo_version = (
+        str(values.get("libplacebo_version", "")).strip().split(" ", 1)[0].removeprefix("v")
+    )
     ffmpeg_version = str(values.get("ffmpeg_version", "")).removeprefix("n")
     if PINNED_DOVI_MPV_REVISION not in mpv_version:
         return DolbyVisionRenderCapability(False, "unvalidated-mpv-build")
@@ -326,6 +336,112 @@ def dolby_vision_render_capability(
     if ffmpeg_version != PINNED_DOVI_FFMPEG_VERSION:
         return DolbyVisionRenderCapability(False, "unvalidated-ffmpeg-build")
     return DolbyVisionRenderCapability(True, "pinned-source-reviewed-path")
+
+
+def mpv_client_api_version(mpv_module: object) -> tuple[int, int] | None:
+    """Return libmpv's (major, minor) client API version from python-mpv."""
+    raw = getattr(mpv_module, "MPV_VERSION", None)
+    if (
+        isinstance(raw, tuple)
+        and len(raw) == 2
+        and isinstance(raw[0], int)
+        and isinstance(raw[1], int)
+    ):
+        return (raw[0], raw[1])
+    return None
+
+
+def supports_mpv_renderer_param(mpv_module: object) -> bool:
+    """Whether loaded libmpv supports MPV_RENDER_PARAM_RENDERER (API >= 2.7)."""
+    version = mpv_client_api_version(mpv_module)
+    return version is not None and version >= MPV_RENDERER_MIN_CLIENT_API
+
+
+def install_python_mpv_renderer_compat(mpv_module: object) -> bool:
+    """Register MPV_RENDER_PARAM_RENDERER (23, char*) on python-mpv 1.0.8.
+
+    libmpv client API 2.7 (mpv 0.42+ gpu-next) selects between ``"gpu"`` and
+    ``"gpu-next"`` via ``MPV_RENDER_PARAM_RENDERER = 23`` while keeping
+    ``MPV_RENDER_PARAM_API_TYPE = "opengl"``.  python-mpv 1.0.8 predates
+    type 23 and its generic ``str`` branch drops the temporary UTF-8 buffer
+    immediately after casting to ``c_void_p``; pin a ``create_string_buffer``
+    on ``self`` so the C string outlives ``mpv_render_context_create()``.
+    """
+    render_param = getattr(mpv_module, "MpvRenderParam", None)
+    if render_param is None:
+        raise RuntimeError("python-mpv does not expose MpvRenderParam")
+
+    marker = "_cinehdr_renderer_str_compat"
+    if getattr(render_param, marker, False):
+        return False
+
+    types_map = getattr(render_param, "TYPES", None)
+    if not isinstance(types_map, dict):
+        raise RuntimeError("Unsupported python-mpv render-parameter TYPES table")
+
+    existing = types_map.get("renderer")
+    if existing is not None and existing != (MPV_RENDER_PARAM_RENDERER_ID, str):
+        raise RuntimeError(
+            f"Unexpected python-mpv renderer render-parameter layout: {existing!r}"
+        )
+    types_map["renderer"] = (MPV_RENDER_PARAM_RENDERER_ID, str)
+
+    original_init = render_param.__init__
+
+    def compatible_init(self, name, value=None):
+        if name == "renderer" and isinstance(value, str):
+            encoded = ctypes.create_string_buffer(value.encode("utf-8"))
+            self.type_id = MPV_RENDER_PARAM_RENDERER_ID
+            self.value = value
+            self._encoded_buffer = encoded
+            self.data = ctypes.cast(encoded, ctypes.c_void_p)
+            return
+        original_init(self, name, value)
+
+    render_param.__init__ = compatible_init
+    setattr(render_param, marker, True)
+    return True
+
+
+def create_mpv_opengl_context(
+    mpv_module: Any,
+    player: Any,
+    renderer: str,
+    *,
+    proc_address_fn: Any,
+    display_param: Mapping[str, Any],
+) -> Any:
+    """Construct an OpenGL MpvRenderContext for 'gpu' or 'gpu-next'.
+
+    libmpv < 2.7 ignores unknown render parameter IDs without failing, so
+    requesting ``gpu-next`` on an older libmpv must fail explicitly rather than
+    silently creating the legacy ``gpu`` renderer.  Conversely, libmpv >= 2.7
+    defaults to ``gpu-next`` when ``MPV_RENDER_PARAM_RENDERER`` is omitted, so
+    ``gpu`` must be passed explicitly whenever ``legacy`` is requested.
+    """
+    if renderer not in (MPV_RENDER_RENDERER_GPU, MPV_RENDER_RENDERER_GPU_NEXT):
+        raise ValueError(f"Unsupported libmpv renderer: {renderer!r}")
+
+    extra_params: dict[str, Any] = dict(display_param)
+    if supports_mpv_renderer_param(mpv_module):
+        install_python_mpv_renderer_compat(mpv_module)
+        extra_params["renderer"] = renderer
+    elif renderer == MPV_RENDER_RENDERER_GPU_NEXT:
+        version = mpv_client_api_version(mpv_module)
+        version_str = (
+            f"{version[0]}.{version[1]}" if version is not None else "unknown"
+        )
+        raise RuntimeError(
+            f"libmpv client API {version_str} (< 2.7) does not support "
+            "MPV_RENDER_PARAM_RENDERER='gpu-next'"
+        )
+
+    return mpv_module.MpvRenderContext(
+        player,
+        MPV_RENDER_API_TYPE_OPENGL,
+        opengl_init_params={"get_proc_address": proc_address_fn},
+        **extra_params,
+    )
 
 
 def install_python_mpv_depth_compat(mpv_module) -> bool:
@@ -371,6 +487,62 @@ def install_python_mpv_depth_compat(mpv_module) -> bool:
         return True
 
     return False
+
+
+def install_python_mpv_update_cb_compat(mpv_module: object) -> bool:
+    """Keep python-mpv's RenderUpdateFn closure alive until C detaches it.
+
+    python-mpv 1.0.8 assigns ``self._update_fn_wrapper = RenderUpdateFn(...)``
+    before calling ``mpv_render_context_set_update_callback()``, which drops
+    the previous ctypes callback while libmpv's ``vo`` thread may still invoke
+    it under ``ctx->update_lock``. Setting ``update_cb = None`` also registers a
+    new Python no-op lambda instead of a ``NULL`` C pointer. Keep the old
+    wrapper referenced until ``mpv_render_context_set_update_callback()`` has
+    returned, and pass ``NULL`` when detaching.
+    """
+    ctx_cls = getattr(mpv_module, "MpvRenderContext", None)
+    render_update_fn = getattr(mpv_module, "RenderUpdateFn", None)
+    backend = getattr(mpv_module, "backend", None)
+    if ctx_cls is None or render_update_fn is None or backend is None:
+        return False
+
+    marker = "_cinehdr_update_cb_compat"
+    if getattr(ctx_cls, marker, False):
+        return False
+
+    try:
+        c_set_update_cb = backend.mpv_render_context_set_update_callback
+    except AttributeError:
+        return False
+
+    ctx_type = getattr(mpv_module, "MpvRenderCtxHandle", ctypes.c_void_p)
+    c_set_update_cb.argtypes = [ctx_type, render_update_fn, ctypes.c_void_p]
+    c_set_update_cb.restype = None
+
+    original_setattr = ctx_cls.__setattr__
+
+    def compatible_setattr(self, name: str, value: Any) -> None:
+        if name == "update_cb":
+            # Read __dict__ directly because MpvRenderContext.__getattr__ raises
+            # ValueError instead of AttributeError for missing attributes.
+            old_wrapper = self.__dict__.get("_update_fn_wrapper")
+            handle = self.handle
+            if value is None:
+                c_set_update_cb(handle, render_update_fn(0), None)
+                object.__setattr__(self, "_update_cb", None)
+                object.__setattr__(self, "_update_fn_wrapper", None)
+            else:
+                new_wrapper = render_update_fn(lambda _userdata: value())
+                c_set_update_cb(handle, new_wrapper, None)
+                object.__setattr__(self, "_update_cb", value)
+                object.__setattr__(self, "_update_fn_wrapper", new_wrapper)
+            del old_wrapper
+            return
+        original_setattr(self, name, value)
+
+    ctx_cls.__setattr__ = compatible_setattr
+    setattr(ctx_cls, marker, True)
+    return True
 
 
 def mapped_library_path(

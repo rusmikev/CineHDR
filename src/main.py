@@ -42,6 +42,7 @@ from .gtk_cm_policy import (
     OPT_IN_NOT_REQUESTED,
     OPT_IN_TOO_LATE,
     apply_color_mgmt_opt_in,
+    apply_dri_prime_policy,
     apply_gsk_renderer_policy,
 )
 from .mpris import MPRIS
@@ -53,7 +54,10 @@ from .window import CineWindow
 
 logger = logging.getLogger(__name__)
 
-# Configure optimal modern GSK renderer if not explicitly overridden by user
+# Configure display-driving GPU and optimal modern GSK renderer if unset
+_dri_prime = apply_dri_prime_policy(os.environ)
+if _dri_prime is not None:
+    logging.info("Configured DRI_PRIME=%s for display-attached GPU", _dri_prime)
 apply_gsk_renderer_policy(os.environ)
 logging.info(
     "Configured GSK_RENDERER=%s for GLArea OpenGL texture sharing",
@@ -193,17 +197,17 @@ class CineApplication(Adw.Application):
     def do_open(self, files, n_files, hint):
         self.can_restore_session = False
         win: CineWindow = cast(CineWindow, self.props.active_window)
-        open_new = settings.get_boolean("open-new-windows") or not win
+        is_first_win = not win
+        open_new = settings.get_boolean("open-new-windows") or is_first_win
 
         if open_new:
             win = CineWindow(application=self)
             win.start_page.set_visible(False)
 
         win.ensure_video_render_context()
-        if not open_new:
-            win.present()
 
         if not open_new:
+            win.present()
             if is_same_playlist(win.mpv.playlist):
                 win.mpv.write_watch_later_config()
             win.mpv.stop()
@@ -223,17 +227,20 @@ class CineApplication(Adw.Application):
                 )
 
         for gfile in files:
-            local_path = gfile.get_path()
-            path = local_path or gfile.get_uri()
-            if path and (local_path is None or os.path.exists(local_path)):
+            if path := gfile.get_path():
+                if os.path.exists(path):
+                    win.mpv.loadfile(path, "append-play")
+                    continue
+            elif path := gfile.get_uri():
                 win.mpv.loadfile(path, "append-play")
-            else:
-                win.set_win_size_and_present()
-                win.show_toast(_("File Error") + f": {path}")
+                continue
 
+            win.set_win_size_and_present()
+            win.show_toast(_("File Error") + f": {path}")
+
+        # Pause previous opened windows
         for window in self.get_windows():
             w = cast(CineWindow, window)
-            # Pause previous opened windows
             if w != win:
                 w.mpv.command_async("set", "pause", True)
             elif not is_fixed_fixture_validation:

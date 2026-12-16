@@ -39,6 +39,7 @@ from src.gtk_cm_policy import (  # noqa: E402
     TF_SRGB,
     CmCaps,
     apply_color_mgmt_opt_in,
+    apply_dri_prime_policy,
     apply_gsk_renderer_policy,
     color_mgmt_opt_out_requested,
     gdk_debug_excludes_color_mgmt,
@@ -582,6 +583,104 @@ class TestGtkVersionAndGskRendererPolicy(unittest.TestCase):
                     result = apply_gsk_renderer_policy(env)
                 self.assertEqual(result, expected)
                 self.assertEqual(env["GSK_RENDERER"], expected)
+
+
+class TestDriPrimePolicy(unittest.TestCase):
+    """Hermetic tests for hybrid-GPU DRI_PRIME auto-selection."""
+
+    @staticmethod
+    def _write_drm_tree(root, specs):
+        import pathlib
+
+        base = pathlib.Path(root)
+        for card, boot_vga, slot, conns in specs:
+            dev = base / card / "device"
+            dev.mkdir(parents=True)
+            if boot_vga is not None:
+                (dev / "boot_vga").write_text(f"{boot_vga}\n", encoding="utf-8")
+            if slot is not None:
+                (dev / "uevent").write_text(
+                    f"DRIVER=amdgpu\nPCI_SLOT_NAME={slot}\n", encoding="utf-8"
+                )
+            for conn_name, status in conns.items():
+                cdir = base / f"{card}-{conn_name}"
+                cdir.mkdir(parents=True)
+                (cdir / "status").write_text(f"{status}\n", encoding="utf-8")
+
+    def test_single_gpu_leaves_env_unset(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_drm_tree(
+                tmp, [("card0", "1", "0000:03:00.0", {"DP-1": "connected"})]
+            )
+            env = {}
+            self.assertIsNone(apply_dri_prime_policy(env, drm_root=tmp))
+            self.assertNotIn("DRI_PRIME", env)
+
+    def test_hybrid_laptop_with_boot_vga_display_leaves_env_unset(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_drm_tree(
+                tmp,
+                [
+                    ("card0", "0", "0000:01:00.0", {"HDMI-A-1": "disconnected"}),
+                    ("card1", "1", "0000:0d:00.0", {"eDP-1": "connected"}),
+                ],
+            )
+            env = {}
+            self.assertIsNone(apply_dri_prime_policy(env, drm_root=tmp))
+            self.assertNotIn("DRI_PRIME", env)
+
+    def test_hybrid_desktop_selects_display_driving_dgpu_pci_slot(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_drm_tree(
+                tmp,
+                [
+                    (
+                        "card0",
+                        "0",
+                        "0000:03:00.0",
+                        {"DP-1": "disconnected", "DP-2": "connected"},
+                    ),
+                    (
+                        "card1",
+                        "1",
+                        "0000:0d:00.0",
+                        {"DP-3": "disconnected", "HDMI-A-2": "disconnected"},
+                    ),
+                ],
+            )
+            env = {}
+            result = apply_dri_prime_policy(env, drm_root=tmp)
+            self.assertEqual(result, "pci-0000_03_00_0")
+            self.assertEqual(env["DRI_PRIME"], "pci-0000_03_00_0")
+
+    def test_respects_explicit_user_dri_prime_override(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_drm_tree(
+                tmp,
+                [
+                    ("card0", "0", "0000:03:00.0", {"DP-2": "connected"}),
+                    ("card1", "1", "0000:0d:00.0", {"DP-3": "disconnected"}),
+                ],
+            )
+            for override in ("0", "1", "pci-0000_0d_00_0"):
+                env = {"DRI_PRIME": override}
+                self.assertEqual(apply_dri_prime_policy(env, drm_root=tmp), override)
+                self.assertEqual(env["DRI_PRIME"], override)
+
+    def test_missing_drm_root_returns_none(self):
+        env = {}
+        self.assertIsNone(
+            apply_dri_prime_policy(env, drm_root="/nonexistent/cinehdr/drm/path")
+        )
+        self.assertNotIn("DRI_PRIME", env)
 
 
 if __name__ == "__main__":

@@ -50,12 +50,14 @@ from .utils import (
     INPUT_CONF,
     SCREENSHOT_DIR,
     WATCH_HISTORY_JSONL,
+    cancel_debounced,
     has_host_permission as has_host_permission,
     idle_add_once as idle_add_once,
+    idle_add_once_debounced as idle_add_once_debounced,
     is_local_path as is_local_path,
     load_optional_validation,
     parse_bindings,
-    timeout_add_once,
+    timeout_add_once as timeout_add_once,
     timeout_add_seconds_once,
 )
 from .video_widget import MpvVideoWidget
@@ -71,6 +73,7 @@ from .window_controls import (
     set_window_size_and_present,
     setup_playback_control_widgets,
     setup_thumb_preview as controls_setup_thumb_preview,
+    show_icon_indicator,
     toggle_elapsed_remaining,
     update_duration,
     update_loop_state,
@@ -104,9 +107,11 @@ from .window_input import (
     sync_fullscreen,
 )
 from .window_media import (
+    clear_session,
     handle_drop,
     navigate_playlist,
     on_shuffle_toggled as media_on_shuffle_toggled,
+    on_subtitle_selected,
     open_add_dialog,
     open_folder_dialog,
     open_playlist_dialog,
@@ -116,7 +121,9 @@ from .window_media import (
     save_session,
     splice_playlist as media_splice_playlist,
     sync_can_prev_next,
-    update_chapter_marks_and_menu,
+    sync_chapter_menu_selected,
+    update_chapters_and_marks,
+    update_editions,
     update_track_menus,
 )
 from .window_observers import setup_window_observers
@@ -248,7 +255,6 @@ class CineWindow(Adw.ApplicationWindow):
         self._session_restoring: bool = False
         self._visible_dialog: Adw.Dialog | None = None
         self.playlist_ls: Gio.ListStore = Gio.ListStore.new(PlaylistItemObj)
-        self._playlist_debounce_id: int = 0
         self._playlist_prev_pos: int
         self.prev_shuffle: bool = False
         self.playlist_changed: bool = False
@@ -257,6 +263,7 @@ class CineWindow(Adw.ApplicationWindow):
         self.can_go_next: bool = False
         self._loop_mode: str = "off"
         self._chapters: list = []
+        self._editions: list = []
         self._curr_chapter_time = None
         self._actions: dict[str, Gio.SimpleAction] = {}
         self._prev_motion_xy: tuple = (0, 0)
@@ -349,6 +356,7 @@ class CineWindow(Adw.ApplicationWindow):
             save_position_on_quit=init_setts["save-position-on-quit"],
             save_watch_history=True,
             watch_history_path=WATCH_HISTORY_JSONL,
+            auto_window_resize=init_setts["auto-window-resize"],
         )
 
     def _configure_video_offload_and_mpv_defaults(self):
@@ -378,8 +386,8 @@ class CineWindow(Adw.ApplicationWindow):
             self.realize()
         self._video_area.realize_render_context()
 
-    def set_win_size_and_present(self, width=1920, height=1080):
-        set_window_size_and_present(self, width, height)
+    def set_win_size_and_present(self, width=1920, height=1080, present=True):
+        set_window_size_and_present(self, width, height, present=present)
 
     def _load_input_bindings(self):
         try:
@@ -399,6 +407,7 @@ class CineWindow(Adw.ApplicationWindow):
         self._create_action_stateful("select-audio", self._on_audio_selected, "i")
         self._create_action_stateful("select-video", self._on_video_selected, "i")
         self._create_action_stateful("select-chapter", self._on_chapter_selected, "i")
+        self._create_action_stateful("select-edition", self._on_edition_selected, "i")
         self._create_action("add-sub-tracks", self._on_add_sub_dialog)
         self._create_action("add-audio-tracks", self._on_add_audio_dialog)
         self._create_action("add-playlist-files", self.on_add_playlist_dialog)
@@ -411,6 +420,7 @@ class CineWindow(Adw.ApplicationWindow):
         self._create_action("open-sub-menu", self._on_open_sub_menu)
         self._create_action("open-audio-menu", self._on_open_audio_menu)
         self._create_action("open-chapters-menu", self._on_open_chapters_menu)
+        self._create_action("clear-session", self._on_clear_session)
         self._create_action("save-session", self._on_save_session)
         self._create_action(
             "save-session-close", lambda *a: self._on_save_session(close=True)
@@ -520,6 +530,9 @@ class CineWindow(Adw.ApplicationWindow):
         self._show_ui()
         self.chapters_menu_btn.popup()
 
+    def _on_clear_session(self, *args):
+        clear_session(self)
+
     def _on_save_session(self, *args, close=False):
         if self._is_gpu_validation:
             logger.info("Ignoring session save during GPU validation")
@@ -565,8 +578,11 @@ class CineWindow(Adw.ApplicationWindow):
     def _update_progress(self, curr_time, update_bar=True):
         update_progress(self, curr_time, update_bar=update_bar)
 
-    def _update_chapter_marks_and_menu(self, chapters):
-        update_chapter_marks_and_menu(self, chapters)
+    def _update_chapters_and_marks(self, chapters):
+        update_chapters_and_marks(self, chapters)
+
+    def _update_editions(self, editions):
+        update_editions(self, editions)
 
     @Gtk.Template.Callback()
     def on_previous_clicked(self, *args):
@@ -576,33 +592,28 @@ class CineWindow(Adw.ApplicationWindow):
     def on_next_clicked(self, *args):
         navigate_playlist(self, +1)
 
-    def _on_subtitle_selected(self, action, parameter):
-        self.mpv.command_async("set", "sub-visibility", "yes")
-        track_id = parameter.get_int32()
-        self.mpv.sid = track_id if track_id > 0 else "no"
-        action.set_state(parameter)
+    def _on_subtitle_selected(self, action, param):
+        on_subtitle_selected(self, action, param)
 
-    def _on_audio_selected(self, action, parameter):
-        track_id = parameter.get_int32()
-        self.mpv.aid = track_id
-        action.set_state(parameter)
+    def _on_audio_selected(self, action, param):
+        self.mpv.aid = param.get_int32()
+        action.set_state(param)
 
-    def _on_video_selected(self, action, parameter):
-        track_id = parameter.get_int32()
-        self.mpv.vid = track_id
-        action.set_state(parameter)
+    def _on_video_selected(self, action, param):
+        self.mpv.vid = param.get_int32()
+        action.set_state(param)
 
-    def _on_chapter_selected(self, action, parameter):
-        chapter_index = parameter.get_int32()
-        self.mpv.chapter = chapter_index
-        action.set_state(parameter)
+    def _on_chapter_selected(self, action, param):
+        self.mpv.chapter = param.get_int32()
+        action.set_state(param)
+
+    def _on_edition_selected(self, action, param):
+        self.mpv.edition = param.get_int32()
+        action.set_state(param)
 
     @Gtk.Template.Callback()
     def _sync_chapter_menu_selected(self, *args):
-        if action := self.lookup_action("select-chapter"):
-            action.set_state(  # pyright: ignore[reportAttributeAccessIssue]
-                GLib.Variant("i", self.mpv.chapter)
-            )
+        sync_chapter_menu_selected(self)
 
     def _update_play_pause_icon(self, paused):
         update_play_pause_icon(self, paused)
@@ -647,7 +658,7 @@ class CineWindow(Adw.ApplicationWindow):
         self.revealer_drop_indicator.set_reveal_child(False)
 
     def _on_drop(self, _target, value, _x, _y):
-        handle_drop(self, value)
+        return handle_drop(self, value)
 
     def _sync_fullscreen(self, mpv_is_fs: bool):
         sync_fullscreen(self, mpv_is_fs)
@@ -717,15 +728,7 @@ class CineWindow(Adw.ApplicationWindow):
             self._release_inhibit()
 
     def _show_icon_indicator(self):
-        try:
-            if self.mpv.idle_active or self._click_delay_id:
-                return
-        except mpv.ShutdownError:
-            pass
-
-        if not self._hide_icon_indicator:
-            self.revealer_icon_indicator.set_reveal_child(True)
-            timeout_add_once(385, self.revealer_icon_indicator.set_reveal_child, False)
+        show_icon_indicator(self)
 
     def on_first_media_frame_published(
         self,
@@ -746,11 +749,20 @@ class CineWindow(Adw.ApplicationWindow):
     def do_close_request(self) -> bool:
         self._shutting_down = True
         self._release_inhibit()
-        if self._playlist_debounce_id > 0:
-            GLib.source_remove(self._playlist_debounce_id)
-            self._playlist_debounce_id = 0
+        cancel_debounced(self.splice_playlist)
+        cancel_debounced(self._sync_can_prev_next)
         notify_diagnostics_shutdown(self)
 
+        # Pause playback before freeing the render context so short or looping
+        # clips do not reopen/advance vo_libmpv ("No render context set.") in
+        # the window between mpv_render_context_free() and mpv.quit() (§4.5).
+        try:
+            self.mpv.pause = True
+        except (AttributeError, RuntimeError, mpv.ShutdownError) as exc:
+            logger.debug("Could not pause mpv before render context teardown: %s", exc)
+
+        # Shutdown order per AGENTS.md §4.5:
+        # mpv_render_context_free() -> mpv.quit() -> wait_for_shutdown()
         try:
             if hasattr(self, "_video_area") and hasattr(self._video_area, "shutdown_render_context"):
                 self._video_area.shutdown_render_context()

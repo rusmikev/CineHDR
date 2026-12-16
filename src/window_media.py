@@ -20,8 +20,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .history import HistoryDialog
 from .playlist import Playlist, PlaylistItemObj
+from .save_session import save_last_playlist_file
 from .shortcuts import populate_shortcuts_dialog_mpv
-from .utils import SUB_EXTS
+from .utils import SUB_EXTS, mpv_prop, resolve_lang_name
 
 
 def present_shortcuts(win: Any) -> None:
@@ -43,15 +44,22 @@ def present_history(win: Any) -> None:
     history_dialog.present(win)
 
 
-def _add_track_to_menu(win: Any, track: dict[str, Any]) -> None:
+def _add_track_to_menu(
+    win: Any, track: dict[str, Any], track_type: str | None = None
+) -> None:
     track_id = int(track.get("id", 0))
-    track_type = track.get("type")
-    lang = track.get("lang")
-    title = track.get("title")
+    if track_type is None:
+        track_type = track.get("type")
+    title = (track.get("title") or "").strip()
+    raw_lang = (track.get("lang") or "").strip()
+    lang = None if (raw_lang and raw_lang.lower() == "und") else raw_lang
 
-    label_parts = [p for p in (title, lang) if p]
+    display_title = title or resolve_lang_name(lang)
+    label_parts = [p for p in (display_title, lang) if p]
     label = (
-        " – ".join(label_parts) if label_parts else (_("Track") + f" {track_id}")
+        "\u200e" + " ‣ ".join(label_parts)
+        if label_parts
+        else (_("Track") + f" {track_id}")
     )
 
     if track_type == "sub":
@@ -93,12 +101,11 @@ def update_track_menus(win: Any, track_list: list[dict[str, Any]]) -> None:
 
     video_count = 0
     for track in track_list:
-        _add_track_to_menu(win, track)
         track_type = track.get("type")
+        _add_track_to_menu(win, track, track_type)
         if track_type == "video" and not track.get("albumart"):
             video_count += 1
 
-    win._is_audio = video_count == 0
     win.video_tracks_menu_btn.set_visible(video_count > 1)
 
     def hide_box_first_model_btn(menu_btn):
@@ -209,7 +216,14 @@ def open_add_dialog(win: Any, title: str, mode: str) -> None:
             file_filter.add_mime_type(m)
     else:
         file_filter.set_name(_("Media"))
-        for m in ["video/*", "audio/*", "image/*"]:
+        for m in (
+            "video/*",
+            "audio/*",
+            "image/*",
+            "application/vnd.efi.iso",
+            "application/x-iso9660-image",
+            "application/x-cd-image",
+        ):
             file_filter.add_mime_type(m)
 
     dialog.open_multiple(
@@ -220,6 +234,18 @@ def open_add_dialog(win: Any, title: str, mode: str) -> None:
 
     if isinstance(win._visible_dialog, Playlist):
         win._visible_dialog.spinner.set_visible(True)
+
+
+def clear_session(win: Any) -> None:
+    """Stop playback and clear the saved session playlist."""
+    from . import window as win_mod
+
+    try:
+        win.mpv.stop()
+        win_mod.settings.set_boolean("save-session", False)
+        save_last_playlist_file(win.mpv, clear_session=True)
+    except Exception:
+        win_mod.logger.exception("_on_clear_session failed")
 
 
 def save_session(win: Any, close: bool = False) -> None:
@@ -314,30 +340,90 @@ def open_url_dialog(win: Any, add: bool = False) -> None:
     dialog.present(win)
 
 
-def update_chapter_marks_and_menu(win: Any, chapters: list[dict[str, Any]]) -> None:
-    """Update chapter marks on the seek scale and chapter menu items."""
-    if not chapters:
-        win.video_progress_scale.clear_marks()
+def _rebuild_chapters_menu(win: Any) -> None:
+    win.chapters_menu.remove_all()
+
+    has_editions = bool(win._editions)
+    has_chapters = bool(win._chapters)
+
+    if not has_editions and not has_chapters:
         win.chapters_menu_btn.set_visible(False)
         return
 
-    win._chapters = sorted(chapters, key=lambda c: c.get("time", 0))
-    win.chapter_times, win.chapter_titles = [], []
     win.chapters_menu_btn.set_visible(True)
-    win.chapters_menu.remove_all()
+
+    if has_editions:
+        editions_section = Gio.Menu.new()
+        for i, edition in enumerate(win._editions):
+            edition_id = edition.get("id", i)
+            title = edition.get("title") or "Edition" + f" {edition_id + 1}"
+            item = Gio.MenuItem.new(title, None)
+            item.set_action_and_target_value(
+                "win.select-edition", GLib.Variant("i", edition_id)
+            )
+            editions_section.append_item(item)
+
+        win.chapters_menu.append_section(None, editions_section)
+
+    if has_chapters:
+        chapters_section = Gio.Menu.new()
+        for i, chapter in enumerate(win._chapters):
+            title = chapter.get("title") or _("Chapter") + f" {i + 1}"
+            item = Gio.MenuItem.new(title, None)
+            item.set_action_and_target_value(
+                "win.select-chapter", GLib.Variant("i", i)
+            )
+            chapters_section.append_item(item)
+
+        win.chapters_menu.append_section(None, chapters_section)
+
+
+def update_chapters_and_marks(
+    win: Any, chapters: list[dict[str, Any]] | None
+) -> None:
+    """Update chapter marks on the seek scale and rebuild chapter/edition menu."""
+    win.video_progress_scale.clear_marks()
+    win._chapters = (
+        sorted(chapters, key=lambda c: c.get("time", 0)) if chapters else []
+    )
+    win.chapter_times, win.chapter_titles = [], []
 
     for i, chapter in enumerate(win._chapters):
         title = chapter.get("title") or _("Chapter") + f" {i + 1}"
-        item = Gio.MenuItem.new(title, None)
-        item.set_action_and_target_value("win.select-chapter", GLib.Variant("i", i))
-        win.chapters_menu.append_item(item)
-
         time_pos = chapter.get("time")
         if time_pos is not None:
             win.video_progress_scale.add_mark(time_pos, Gtk.PositionType.TOP, None)
 
-        win.chapter_times.append(chapter.get("time"))
+        win.chapter_times.append(time_pos)
         win.chapter_titles.append(GLib.markup_escape_text(title))
+
+    _rebuild_chapters_menu(win)
+
+
+def update_editions(win: Any, editions: list[dict[str, Any]] | None) -> None:
+    """Update MKV editions list and rebuild chapter/edition menu."""
+    win._editions = editions if (editions and len(editions) > 1) else []
+    _rebuild_chapters_menu(win)
+
+
+def on_subtitle_selected(win: Any, action: Any, param: GLib.Variant) -> None:
+    """Select subtitle track and work around watch-later external subtitle caching."""
+    win.mpv.command_async("set", "sub-visibility", "yes")
+    track_id = param.get_int32()
+    win.mpv.sid = max(0, track_id - 1)
+    win.mpv.sid = track_id
+    action.set_state(param)
+
+
+def sync_chapter_menu_selected(win: Any) -> None:
+    """Sync active chapter and edition menu radio items from mpv."""
+    c = mpv_prop(win.mpv, "chapter")
+    if a_chapter := win._actions.get("select-chapter"):
+        a_chapter.set_state(GLib.Variant("i", c if c is not None else -1))
+
+    e = mpv_prop(win.mpv, "current-edition")
+    if a_edition := win._actions.get("select-edition"):
+        a_edition.set_state(GLib.Variant("i", e if e is not None else -1))
 
 
 def navigate_playlist(win: Any, direction: int) -> None:
@@ -388,13 +474,14 @@ def sync_can_prev_next(win: Any) -> None:
         pass
 
 
-def handle_drop(win: Any, value: Any) -> None:
+def handle_drop(win: Any, value: Any) -> bool:
     """Process dropped files, directories, subtitles, or URLs onto the window."""
     from . import window as win_mod
 
     win.revealer_drop_indicator.set_reveal_child(False)
     items: list[Gio.File] | list[str] = []
     playable_items: list[str] = []
+    accepted = False
 
     if win_mod.is_same_playlist(win.mpv.playlist):
         win.mpv.write_watch_later_config()
@@ -423,33 +510,43 @@ def handle_drop(win: Any, value: Any) -> None:
         except Exception as e:
             win_mod.logger.exception("Drop failed")
             win_mod.idle_add_once(win.show_toast, str(e))
-            return
+            return accepted
 
         name = (item.get_basename() or "").lower()
         if name.endswith(SUB_EXTS):
             if not win.mpv.idle_active:
                 win.mpv.command_async("sub-add", path, "select")
+                accepted = True
             continue
 
         mime = info.get_content_type() or ""
         if info.get_file_type() == Gio.FileType.DIRECTORY or mime.startswith(
-            ("video/", "audio/", "image/")
+            (
+                "video/",
+                "audio/",
+                "image/",
+                "application/vnd.efi.iso",
+                "application/x-iso9660-image",
+                "application/x-cd-image",
+            )
         ):
             playable_items.append(path)
 
     for idx, source in enumerate(playable_items):
         mode = "replace" if idx == 0 else "append-play"
         win.mpv.loadfile(source, mode)
+        accepted = True
 
     if playable_items:
         win.mpv.command_async("set", "pause", "no")
+
+    return accepted
 
 
 def splice_playlist(win: Any) -> None:
     """Synchronize Gio.ListStore playlist model from current mpv playlist."""
     from . import window as win_mod
 
-    win._playlist_debounce_id = 0
     win.has_some_doc_path = False
     new_items = []
     for idx, item in enumerate(cast(list, win.mpv.playlist)):

@@ -137,6 +137,95 @@ def get_gtk_version() -> Optional[Tuple[int, int]]:
         return None
 
 
+def _read_sysfs_text(path: str) -> Optional[str]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return None
+
+
+def _pci_slot_from_uevent(uevent_text: Optional[str]) -> Optional[str]:
+    if not uevent_text:
+        return None
+    for line in uevent_text.splitlines():
+        if line.startswith("PCI_SLOT_NAME="):
+            slot = line.split("=", 1)[1].strip()
+            return slot or None
+    return None
+
+
+def _count_connected_drm_outputs(drm_root: str, card_name: str) -> int:
+    prefix = f"{card_name}-"
+    connected = 0
+    try:
+        entries = sorted(os.listdir(drm_root))
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.startswith(prefix):
+            continue
+        status = _read_sysfs_text(os.path.join(drm_root, entry, "status"))
+        if status == "connected":
+            connected += 1
+    return connected
+
+
+def apply_dri_prime_policy(
+    env: MutableMapping[str, str], drm_root: str = "/sys/class/drm"
+) -> Optional[str]:
+    """Select the display-driving GPU in hybrid desktops when boot_vga is unattached.
+
+    On hybrid desktops where a low-power iGPU holds ``boot_vga=1`` with zero
+    connected outputs while a discrete GPU drives the monitor, Mesa EGL selects
+    the ``boot_vga`` render node unless ``DRI_PRIME`` is set. Laptops whose
+    internal panel is attached to ``boot_vga=1`` are left untouched so they do
+    not incur unnecessary discrete GPU power draw.
+    """
+    if "DRI_PRIME" in env:
+        return env["DRI_PRIME"]
+
+    try:
+        entries = sorted(os.listdir(drm_root))
+    except OSError:
+        return None
+
+    cards = [
+        entry
+        for entry in entries
+        if re.fullmatch(r"card[0-9]+", entry)
+        and os.path.isdir(os.path.join(drm_root, entry))
+    ]
+    if len(cards) < 2:
+        return None
+
+    boot_vga_cards: list[int] = []
+    connected_secondary_cards: list[tuple[int, str, str]] = []
+    for card in cards:
+        dev_dir = os.path.join(drm_root, card, "device")
+        boot_vga = _read_sysfs_text(os.path.join(dev_dir, "boot_vga"))
+        connected = _count_connected_drm_outputs(drm_root, card)
+        if boot_vga == "1":
+            boot_vga_cards.append(connected)
+            continue
+        slot = _pci_slot_from_uevent(_read_sysfs_text(os.path.join(dev_dir, "uevent")))
+        if connected > 0 and slot:
+            connected_secondary_cards.append((connected, card, slot))
+
+    if not boot_vga_cards or any(connected > 0 for connected in boot_vga_cards):
+        return None
+    if not connected_secondary_cards:
+        return None
+
+    # Prefer the secondary GPU with the most connected outputs (tie-break by card name).
+    _best_connected, _best_card, best_slot = sorted(
+        connected_secondary_cards, key=lambda item: (-item[0], item[1])
+    )[0]
+    selector = f"pci-{best_slot.replace(':', '_').replace('.', '_')}"
+    env["DRI_PRIME"] = selector
+    return selector
+
+
 def apply_gsk_renderer_policy(env: MutableMapping[str, str]) -> Optional[str]:
     """Configure modern OpenGL renderer if not explicitly overridden by user.
 

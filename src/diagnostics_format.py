@@ -135,6 +135,7 @@ def format_renderer_ui_labels(
     requested_label = _("{renderer} (source: {source})").format(renderer=requested_value, source=source_value)
     active_label = {
         "opengl": _("Standard · OpenGL"),
+        "gpu-next": _("GPU Next · Experimental"),
         "opengl-next": _("GPU Next · Experimental"),
     }.get(active, _("Not initialized"))
     if session_status in ("initialization-failure", "runtime-failure", "lifecycle-failure"):
@@ -205,17 +206,18 @@ def format_dovi_profile_desc(
     """Format Dolby Vision profile/level and RPU processing status string."""
     profile = dovi.get("profile")
     level = dovi.get("level")
+    is_active_next = active in ("gpu-next", "opengl-next")
     if profile is None:
         if mapped_to_next:
             desc = _("Detected — RPU metadata mapped to GPU Next (profile unknown; validation pending)")
-        elif active == "opengl-next":
+        elif is_active_next:
             desc = _("Detected — profile unknown; RPU mapping is not verified for this build")
         else:
             desc = _("Detected — profile unknown (RPU not processed)")
     elif dovi.get("unsupported"):
         if mapped_to_next:
             desc = _("Profile {p} — RPU path observed, but blocked pending color validation; forced to SDR").format(p=profile)
-        elif active == "opengl-next" and session_status == "active":
+        elif is_active_next and session_status == "active":
             desc = _("Profile {p} — blocked pending GPU Next validation; forced to SDR").format(p=profile)
         else:
             desc = _("Profile {p} — unsupported by the current renderer; forced to SDR").format(p=profile)

@@ -1237,12 +1237,12 @@ class TestHdrDiagnostics(unittest.TestCase):
         class MockGLArea:
             hdr_controller = MockController()
             _color_state = None
-            render_backend_active = "opengl-next"
+            render_backend_active = "gpu-next"
             render_session_status = "active"
             render_runtime = {
-                "mpv_version": "mpv v0.41.0-dev-g97179bce7",
-                "libplacebo_version": "v7.360.1",
-                "ffmpeg_version": "8.1.2",
+                "mpv_version": "mpv v0.42.0-dev-g9880c3f7a",
+                "libplacebo_version": "v7.387.0",
+                "ffmpeg_version": "8.1.4",
             }
 
         class MockMpvP8:
@@ -4608,6 +4608,10 @@ class TestWindowShutdownLifecycle(unittest.TestCase):
         win.app = MagicMock()
 
         call_sequence = []
+        type(win.mpv).pause = property(
+            fget=lambda self: False,
+            fset=lambda self, v: call_sequence.append(("pause", v)),
+        )
         win._video_area.shutdown_render_context.side_effect = lambda: call_sequence.append("free")
         win.mpv.quit_watch_later.side_effect = lambda: call_sequence.append("quit")
         def mock_wait(timeout=None):
@@ -4622,8 +4626,8 @@ class TestWindowShutdownLifecycle(unittest.TestCase):
 
         self.assertFalse(res)
         self.assertTrue(win._shutting_down)
-        # Full lifecycle sequence must strictly be free -> quit -> wait per AGENTS §4.5
-        self.assertEqual(call_sequence, ["free", "quit", "wait"])
+        # Full lifecycle sequence must pause, then free -> quit -> wait per AGENTS §4.5
+        self.assertEqual(call_sequence, [("pause", True), "free", "quit", "wait"])
         mock_warn.assert_called_once()
         self.assertIn("timed out", mock_warn.call_args[0][0].lower())
         win.app.uninhibit.assert_called_once_with(42)

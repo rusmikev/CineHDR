@@ -1672,14 +1672,13 @@ class WindowShutdownLifecycleTests(unittest.TestCase):
 
     def test_playlist_debounce_removed_on_close(self):
         win = self._create_mock_window()
-        win._playlist_debounce_id = 999
 
         with patch("src.window.is_same_playlist", return_value=True), \
              patch("src.window.settings"), \
-             patch("src.window.GLib.source_remove") as mock_remove:
+             patch("src.window.cancel_debounced") as mock_cancel:
             win.do_close_request()
-            mock_remove.assert_called_once_with(999)
-            self.assertEqual(win._playlist_debounce_id, 0)
+            mock_cancel.assert_any_call(win.splice_playlist)
+            mock_cancel.assert_any_call(win._sync_can_prev_next)
 
     def test_late_callbacks_suppressed_when_shutting_down(self):
         win = self._create_mock_window()

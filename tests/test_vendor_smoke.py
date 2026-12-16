@@ -29,7 +29,7 @@ class VendorSmokeOracleTests(unittest.TestCase):
             f"INFO libmpv render backend requested={mode} active={api} fallback_reason=none",
             "INFO Render runtime libmpv=/app/lib/libmpv.so.2 "
             f"mpv={mpv_version} "
-            "libplacebo=v7.387.0 (v7.387.0) ffmpeg=8.1.2 configuration=pinned "
+            "libplacebo=v7.387.0 (v7.387.0) ffmpeg=8.1.4 configuration=pinned "
             f"OpenGL={vendor} / {renderer} / OpenGL 4.6",
             f"INFO Rendered first frame backend={api} target=1280x720 "
             "internal_format=0x881a depth=16",
@@ -90,7 +90,7 @@ class VendorSmokeOracleTests(unittest.TestCase):
         self.assertEqual(result["status"], "BACKEND_MISMATCH")
 
     def test_unpinned_runtime_fails(self):
-        lines = [line.replace("ffmpeg=8.1.2", "ffmpeg=7.1.3") for line in self.valid_lines()]
+        lines = [line.replace("ffmpeg=8.1.4", "ffmpeg=7.1.3") for line in self.valid_lines()]
         result = self.evaluated(lines)
         self.assertEqual(result["status"], "RUNTIME_MISMATCH")
 

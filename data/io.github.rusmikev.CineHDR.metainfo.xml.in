@@ -70,6 +70,16 @@
   </requires>
 
   <releases>
+    <release version="1.9.3.0" date="2026-12-16">
+      <description translate="no">
+        <ul>
+          <li>Merged upstream Cine v1.9.3 (Auto Window Resize with smooth animation and crop/aspect tracking, Clear Session and Stop, MKV Editions, DVD/Blu-ray ISO support, ISO 639-2 track language labels, URI launch fix, and updated translations)</li>
+          <li>Switched to official upstream libmpv gpu-next via MPV_RENDER_PARAM_RENDERER and made GPU Next the default video renderer, with legacy OpenGL retained as a selectable setting and automatic startup fallback</li>
+          <li>Updated bundled Flatpak media dependencies (mpv, FFmpeg 8.1.4, libdovi 3.4.0, yt-dlp 2026.12.12, deno 2.9.9, libdvdread, libdvdnav, libbluray)</li>
+          <li>Dolby Vision Profile 5 remains on safe SDR fallback pending hardware validation; KDE Plasma remains on documented SDR fallback due to missing TF sRGB support in GTK</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.8.8.1" date="2026-11-19">
       <description translate="no">
         <ul>

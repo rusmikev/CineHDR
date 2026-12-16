@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart TD
-    subgraph MPV ["libmpv (vo=libmpv / Render API: opengl | opengl-next)"]
+    subgraph MPV ["libmpv (vo=libmpv / Render API: opengl, renderer: gpu | gpu-next)"]
         Stream["Видеопоток (PQ / HLG / SDR / WCG-SDR / DoVi)"]
         Controller["HdrController (target-trc, target-prim, target-peak, CommittedOutputState)"]
         MPVRender["MpvRenderContext.render(opengl_fbo, depth=16|8)"]
@@ -63,7 +63,7 @@ flowchart TD
    проходит по базовому PQ-слою (при этом CineHDR не читает
    `dv_bl_signal_compatibility_id`, поэтому диагностика не утверждает
    HDR10-совместимость для каждого P8). Реконструкция enhancement-layer/FEL
-   Profile 7 не поддерживается ни в `opengl`, ни в `opengl-next`.
+   Profile 7 не поддерживается ни в `gpu` (`opengl`), ни в `gpu-next`.
 2. **Пользовательский режим (`hdr-mode`):**
    - `force-sdr` → всегда SDR (`GL_RGBA8`, `Gdk.ColorState.get_srgb()`, `target-trc=auto`, `target-prim=auto`, `target-peak=auto`);
    - `force-hdr` → при наличии базовой системной поддержки (`check_hdr_support()`) принудительно включает HDR-конвейер (используется пользователем осознанно, а также в L3p-проверках);
@@ -85,7 +85,7 @@ flowchart TD
 | **§4.2 Чистый `do_snapshot`** | `src/video_widget.py:do_snapshot`. Выполняет только `snapshot.append_texture(self.current_texture, rect)`. Рендер кадра mpv и GL-вызовы происходят исключительно в idle-обработчике `_render_pending_frame`, планируемом из `mpv_ctx.update_cb`. |
 | **§4.3 Горячий путь без системных запросов** | `src/video_widget.py:_render_pending_frame`. Не вызывает `check_hdr_support()`, Wayland roundtrip или чтение свойств mpv (кроме `mpv_ctx.update()` и однократного `media_frame_evidence` до первого медиа-кадра). Использует атомарный снимок `hdr_controller.committed_output_state` и кэшированные при `realize`/`size-allocate`/`enter-monitor` масштаб и габариты монитора. |
 | **§4.5 Порядок завершения libmpv** | `src/window.py` (`do_close_request`) → `src/video_widget.py` (`shutdown_render_context`). Строгий порядок: отключение `update_cb` → `area.make_current()` → `mpv_ctx.free()` → `fbo_pool.release_all()` → `mpv.quit()` / `wait_for_shutdown()`. |
-| **§4.6 Неизменяемость backend на сессию** | `src/render_backend.py` (`ProcessRenderSelection`). Выбор `legacy` (`opengl`) или `gpu-next` (`opengl-next`) фиксируется один раз при старте процесса; fallback с `gpu-next` на `legacy` разрешён только при первичном создании контекста в `_on_realize`. |
+| **§4.6 Неизменяемость backend на сессию** | `src/render_backend.py` (`ProcessRenderSelection`). По умолчанию выбран официальный `gpu-next` (`MPV_RENDER_RENDERER_GPU_NEXT = "gpu-next"` поверх `MPV_RENDER_API_TYPE_OPENGL`, API 2.7); `legacy` (`MPV_RENDER_RENDERER_GPU = "gpu"`, активный идентификатор `"opengl"`) доступен в настройках и служит единственным стартовым fallback при неудаче создания контекста в `_on_realize`. Живое переключение в сессии запрещено. |
 | **§5.2, ADR-0007 Републикация на паузе и эпохи** | `src/hdr_controller.py` + `src/video_widget.py`. Каждое изменение целевого состояния вывода увеличивает `CommittedOutputState.epoch`. Во время переконфигурации свойств mpv (`is_publication_pending`) публикация промежуточных кадров подавляется; после коммита новой эпохи виджет вызывает `_schedule_render(force_redraw=True)`, чтобы перерисовать даже поставленный на паузу кадр в новый формат FBO (`GL_RGBA16F` ↔ `GL_RGBA8`) и новый `Gdk.ColorState`. |
 | **Фиксация `target-prim=bt.2020` и конвертация HLG → PQ** | `src/hdr_controller.py:apply_hdr_settings`. В режиме HDR текстура всегда помечается `Gdk.ColorState.get_rec2100_pq()` (BT.2020 + ST.2084 PQ). Поэтому для любого HDR-потока (как HDR10, так и HLG) в mpv устанавливаются `target-prim=bt.2020` и `target-trc=pq` (mpv преобразует HLG в PQ до записи в `GL_RGBA16F` FBO). |
 | **Политика `target-peak` (P1.6 / ADR-0007)** | `src/hdr_controller.py`. По умолчанию в `Auto` передаётся `target-peak=auto` (pass-through без клиентского клиппинга под угаданный пик); ручные пресеты (например, `400`, `600`, `1000` нит) применяются явно по выбору пользователя. |
@@ -110,6 +110,6 @@ flowchart TD
 | Точка подключения | Файл и строки (`5962f4f`) | Назначение |
 |---|---|---|
 | `_fbo_pixel_oracle_cb`, `_fbo_pixel_oracle_sampler`, `_fbo_pixel_oracle_error_cb` | `src/video_widget.py:105-107, 158-160` (объявление `None`), `src/video_widget.py:521, 599` → `src/video_widget_render.py:46-65, 185-218` (сэмплирование того же `slot.resource.fbo_id` сразу после `mpv_ctx.render` и передача `slot`, `epoch`, `frame_generation`, `fbo_format`, `is_float`, `width`, `height`, `patch_samples` после сборки `Gdk.Texture`); установка/снятие в валидаторе: `tools/validation/gpu_validation.py:1717-1722, 2232-2233, 2256-2257, 2945-2947` | Измерение пикселей FBO в момент публикации кадра для `PausedTransitionPixelOracle` (режим `publication`). |
-| `on_first_media_frame_published` | `src/video_widget_render.py:241-243` (вызов через `idle_add_once` при публикации первого декодированного медиа-кадра с `media_frame_evidence`), `src/window.py:730` (обработчик в окне) | Автоснятие диагностического снимка и фиксация состояния конвейера именно на первом опубликованном медиа-кадре. |
+| `on_first_media_frame_published` | `src/video_widget_render.py` (вызов через `idle_add_once` при публикации первого декодированного медиа-кадра с `media_frame_evidence`), `src/window.py` (`on_first_media_frame_published` → `window_diagnostics.handle_first_media_frame_published`) | Автоснятие диагностического снимка и фиксация состояния конвейера именно на первом опубликованном медиа-кадре. |
 | `_media_load_generation` | `src/window.py:301` (инициализация `0`), `src/window_observers.py:25` (инкремент при загрузке медиа), `src/window_diagnostics.py:95, 111`, `src/video_widget.py:434`, `src/video_widget_render.py:236` | Отслеживание поколения загрузки медиа в паре `(render_context_generation, _media_load_generation)`, чтобы первокадровый снимок срабатывал ровно один раз на каждое загруженное видео. |
 | `CommittedOutputState.epoch` | `src/hdr_controller.py` → `src/video_widget.py` / `src/video_widget_render.py` | Сопоставление каждого опубликованного FBO-кадра с зафиксированной эпохой целевого состояния (`SDR → HDR → SDR` на паузе) и отбраковка устаревших кадров (`superseded`). |

@@ -40,7 +40,7 @@ PINNED_FLATPAK_LIBPLACEBO_TOKENS = (
     "libplacebo=v7.387.0 ",
     "libplacebo=v7.387.0 (v7.387.0) ",
 )
-PINNED_FFMPEG_TOKEN = "ffmpeg=8.1.2 "
+PINNED_FFMPEG_TOKEN = "ffmpeg=8.1.4 "
 
 FIXTURE_SPECS = {
     "hdr10": {
