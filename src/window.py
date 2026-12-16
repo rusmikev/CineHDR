@@ -753,6 +753,16 @@ class CineWindow(Adw.ApplicationWindow):
         cancel_debounced(self._sync_can_prev_next)
         notify_diagnostics_shutdown(self)
 
+        # Pause playback before freeing the render context so short or looping
+        # clips do not reopen/advance vo_libmpv ("No render context set.") in
+        # the window between mpv_render_context_free() and mpv.quit() (§4.5).
+        try:
+            self.mpv.pause = True
+        except (AttributeError, RuntimeError, mpv.ShutdownError) as exc:
+            logger.debug("Could not pause mpv before render context teardown: %s", exc)
+
+        # Shutdown order per AGENTS.md §4.5:
+        # mpv_render_context_free() -> mpv.quit() -> wait_for_shutdown()
         try:
             if hasattr(self, "_video_area") and hasattr(self._video_area, "shutdown_render_context"):
                 self._video_area.shutdown_render_context()

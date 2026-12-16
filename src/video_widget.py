@@ -59,6 +59,7 @@ from .render_backend import (
     create_mpv_opengl_context,
     create_render_context,
     install_python_mpv_depth_compat,
+    install_python_mpv_update_cb_compat,
     media_frame_evidence,
     render_target_spec,
     render_runtime_diagnostics,
@@ -124,6 +125,7 @@ class MpvVideoWidget(Gtk.Widget):
 
         self.fbo_pool = GLFramebufferPool(size=5)
         self.mpv_ctx: Optional[mpv.MpvRenderContext] = None
+        self._proc_address_fn: Optional[Any] = None
         self.render_backend_selection = render_backend_selection or ProcessRenderSelection(
             configured=RenderBackend.LEGACY,
             requested=RenderBackend.LEGACY,
@@ -342,9 +344,12 @@ class MpvVideoWidget(Gtk.Widget):
         proc_address_fn = mpv.MpvGlGetProcAddressFn(
             lambda _inst, name: get_proc_address(name)
         )
+        self._proc_address_fn = proc_address_fn
         display_param = get_display_param()
         if install_python_mpv_depth_compat(mpv):
             logging.info("Enabled python-mpv depth render-parameter compatibility")
+        if install_python_mpv_update_cb_compat(mpv):
+            logging.info("Enabled python-mpv update_cb lifetime compatibility")
 
         def create_mpv_context(renderer: str) -> mpv.MpvRenderContext:
             return create_mpv_opengl_context(
@@ -364,6 +369,7 @@ class MpvVideoWidget(Gtk.Widget):
                 ),
             )
         except Exception as error:
+            self._proc_address_fn = None
             self._latch_render_restart(
                 f"render context creation failed: {error}",
                 status="initialization-failure",
@@ -659,6 +665,7 @@ class MpvVideoWidget(Gtk.Widget):
                 logging.error(f"Error freeing mpv render context during shutdown: {e}")
             finally:
                 self.mpv_ctx = None
+                self._proc_address_fn = None
 
         # Drop every GTK-visible reference before deleting the GL textures it
         # may wrap. The fallback texture has no destroy-notify, so return its

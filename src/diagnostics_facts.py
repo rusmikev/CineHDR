@@ -281,7 +281,7 @@ def _resolve_gpu_next_and_dovi_statuses(
 
     is_active_next = active in ("gpu-next", "opengl-next")
     if is_active_next and session_status == "active":
-        gpu_next_status = _("Available and active (experimental API)")
+        gpu_next_status = _("Available and active")
     elif is_active_next:
         gpu_next_status = _("API initialized, but the renderer is stopped")
     elif fallback_reason:

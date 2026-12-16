@@ -42,6 +42,7 @@ from .gtk_cm_policy import (
     OPT_IN_NOT_REQUESTED,
     OPT_IN_TOO_LATE,
     apply_color_mgmt_opt_in,
+    apply_dri_prime_policy,
     apply_gsk_renderer_policy,
 )
 from .mpris import MPRIS
@@ -53,7 +54,10 @@ from .window import CineWindow
 
 logger = logging.getLogger(__name__)
 
-# Configure optimal modern GSK renderer if not explicitly overridden by user
+# Configure display-driving GPU and optimal modern GSK renderer if unset
+_dri_prime = apply_dri_prime_policy(os.environ)
+if _dri_prime is not None:
+    logging.info("Configured DRI_PRIME=%s for display-attached GPU", _dri_prime)
 apply_gsk_renderer_policy(os.environ)
 logging.info(
     "Configured GSK_RENDERER=%s for GLArea OpenGL texture sharing",

@@ -28,6 +28,7 @@ from src.render_backend import (
     dolby_vision_render_capability,
     install_python_mpv_depth_compat,
     install_python_mpv_renderer_compat,
+    install_python_mpv_update_cb_compat,
     mapped_library_path,
     media_frame_evidence,
     mpv_client_api_version,
@@ -1185,6 +1186,95 @@ class TestPythonMpvDepthCompatibility(unittest.TestCase):
             16,
         )
         self.assertFalse(install_python_mpv_depth_compat(FakeMpv))
+
+
+class TestPythonMpvUpdateCallbackCompatibility(unittest.TestCase):
+    def test_keeps_previous_wrapper_alive_until_detach_and_passes_null(self):
+        import weakref
+
+        RenderUpdateFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+        observed_calls = []
+
+        class FakeRenderContext:
+            def __init__(self):
+                object.__setattr__(self, "_handle", ctypes.c_void_p(0x1234))
+
+            @property
+            def handle(self):
+                return object.__getattribute__(self, "_handle")
+
+            def __setattr__(self, name, value):
+                if name.startswith("_"):
+                    super().__setattr__(name, value)
+                elif name == "update_cb":
+                    raise AssertionError("original python-mpv branch should be bypassed")
+
+            def __getattr__(self, name):
+                if name == "update_cb":
+                    return self.__dict__["_update_cb"]
+                raise ValueError(f'unknown render param type "{name}"')
+
+        ctx = FakeRenderContext()
+        observed_wrappers_during_c_call = []
+
+        def fake_set_update_cb(handle, fn_ptr, userdata):
+            observed_calls.append((handle, bool(fn_ptr), userdata))
+            observed_wrappers_during_c_call.append(
+                ctx.__dict__.get("_update_fn_wrapper")
+            )
+
+        class FakeMpv:
+            MpvRenderContext = FakeRenderContext
+            MpvRenderCtxHandle = ctypes.c_void_p
+            backend = SimpleNamespace(
+                mpv_render_context_set_update_callback=fake_set_update_cb
+            )
+
+        FakeMpv.RenderUpdateFn = RenderUpdateFn
+
+        self.assertTrue(install_python_mpv_update_cb_compat(FakeMpv))
+        self.assertFalse(install_python_mpv_update_cb_compat(FakeMpv))
+
+        cb1 = lambda: None  # noqa: E731
+        ctx.update_cb = cb1
+        first_wrapper = ctx._update_fn_wrapper
+        first_wrapper_ref = weakref.ref(first_wrapper)
+        self.assertIs(ctx._update_cb, cb1)
+        self.assertIsNone(observed_wrappers_during_c_call[0])
+        self.assertTrue(observed_calls[0][1])
+
+        cb2 = lambda: None  # noqa: E731
+        ctx.update_cb = cb2
+        # While C was executing mpv_render_context_set_update_callback, the old
+        # wrapper must still have been referenced so vo thread cannot UAF it.
+        self.assertIs(observed_wrappers_during_c_call[1], first_wrapper)
+        self.assertTrue(observed_calls[1][1])
+        self.assertIs(ctx._update_cb, cb2)
+
+        del first_wrapper
+        # Detaching with None must pass a real NULL pointer and keep cb2's wrapper
+        # attached until C returns.
+        second_wrapper = ctx._update_fn_wrapper
+        ctx.update_cb = None
+        self.assertIs(observed_wrappers_during_c_call[2], second_wrapper)
+        self.assertFalse(observed_calls[2][1])
+        self.assertIsNone(ctx._update_cb)
+        self.assertIsNone(ctx._update_fn_wrapper)
+        del second_wrapper
+        observed_wrappers_during_c_call.clear()
+        self.assertIsNone(first_wrapper_ref())
+
+    def test_returns_false_gracefully_for_fake_modules_without_backend(self):
+        self.assertFalse(install_python_mpv_update_cb_compat(SimpleNamespace()))
+        self.assertFalse(
+            install_python_mpv_update_cb_compat(
+                SimpleNamespace(
+                    MpvRenderContext=object,
+                    RenderUpdateFn=ctypes.CFUNCTYPE(None, ctypes.c_void_p),
+                    backend=SimpleNamespace(),
+                )
+            )
+        )
 
 
 class TestPythonMpvRendererCompatibility(unittest.TestCase):

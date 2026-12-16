@@ -489,6 +489,62 @@ def install_python_mpv_depth_compat(mpv_module) -> bool:
     return False
 
 
+def install_python_mpv_update_cb_compat(mpv_module: object) -> bool:
+    """Keep python-mpv's RenderUpdateFn closure alive until C detaches it.
+
+    python-mpv 1.0.8 assigns ``self._update_fn_wrapper = RenderUpdateFn(...)``
+    before calling ``mpv_render_context_set_update_callback()``, which drops
+    the previous ctypes callback while libmpv's ``vo`` thread may still invoke
+    it under ``ctx->update_lock``. Setting ``update_cb = None`` also registers a
+    new Python no-op lambda instead of a ``NULL`` C pointer. Keep the old
+    wrapper referenced until ``mpv_render_context_set_update_callback()`` has
+    returned, and pass ``NULL`` when detaching.
+    """
+    ctx_cls = getattr(mpv_module, "MpvRenderContext", None)
+    render_update_fn = getattr(mpv_module, "RenderUpdateFn", None)
+    backend = getattr(mpv_module, "backend", None)
+    if ctx_cls is None or render_update_fn is None or backend is None:
+        return False
+
+    marker = "_cinehdr_update_cb_compat"
+    if getattr(ctx_cls, marker, False):
+        return False
+
+    try:
+        c_set_update_cb = backend.mpv_render_context_set_update_callback
+    except AttributeError:
+        return False
+
+    ctx_type = getattr(mpv_module, "MpvRenderCtxHandle", ctypes.c_void_p)
+    c_set_update_cb.argtypes = [ctx_type, render_update_fn, ctypes.c_void_p]
+    c_set_update_cb.restype = None
+
+    original_setattr = ctx_cls.__setattr__
+
+    def compatible_setattr(self, name: str, value: Any) -> None:
+        if name == "update_cb":
+            # Read __dict__ directly because MpvRenderContext.__getattr__ raises
+            # ValueError instead of AttributeError for missing attributes.
+            old_wrapper = self.__dict__.get("_update_fn_wrapper")
+            handle = self.handle
+            if value is None:
+                c_set_update_cb(handle, render_update_fn(0), None)
+                object.__setattr__(self, "_update_cb", None)
+                object.__setattr__(self, "_update_fn_wrapper", None)
+            else:
+                new_wrapper = render_update_fn(lambda _userdata: value())
+                c_set_update_cb(handle, new_wrapper, None)
+                object.__setattr__(self, "_update_cb", value)
+                object.__setattr__(self, "_update_fn_wrapper", new_wrapper)
+            del old_wrapper
+            return
+        original_setattr(self, name, value)
+
+    ctx_cls.__setattr__ = compatible_setattr
+    setattr(ctx_cls, marker, True)
+    return True
+
+
 def mapped_library_path(
     library_name: str, *, maps_path: str = "/proc/self/maps"
 ) -> str | None:
