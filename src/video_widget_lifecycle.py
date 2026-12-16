@@ -20,14 +20,198 @@
 """Display, monitor, realize, and context-restore helpers for MpvVideoWidget."""
 
 import logging
-from typing import Any, Callable
+import os
+from typing import Any, Callable, Mapping, Optional
 
+from . import gl_bindings
 from .gl_bindings import (
+    DRM_FORMAT_ABGR8888,
+    DRM_FORMAT_ABGR16161616F,
+    DRM_FORMAT_MOD_INVALID,
+    DRM_FORMAT_MOD_LINEAR,
     GL_RENDERER,
     GL_SHADING_LANGUAGE_VERSION,
     GL_VENDOR,
     GL_VERSION,
 )
+from .gl_renderer import GbmDmabufAllocator
+
+logger = logging.getLogger(__name__)
+
+
+def is_cross_gpu_dri_prime(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Return True when DRI_PRIME selects a secondary GPU render node."""
+    mapping = os.environ if env is None else env
+    dri_prime = mapping.get("DRI_PRIME", "").strip()
+    return bool(dri_prime and dri_prime != "0")
+
+
+def collect_dmabuf_modifiers(
+    display: Any, *, cross_gpu: bool
+) -> dict[int, tuple[int, ...]]:
+    """Select explicit DMA-BUF modifiers supported by display and GPU topology."""
+    if cross_gpu:
+        return {
+            DRM_FORMAT_ABGR8888: (DRM_FORMAT_MOD_LINEAR,),
+            DRM_FORMAT_ABGR16161616F: (DRM_FORMAT_MOD_LINEAR,),
+        }
+
+    modifiers: dict[int, list[int]] = {
+        DRM_FORMAT_ABGR8888: [],
+        DRM_FORMAT_ABGR16161616F: [],
+    }
+    try:
+        formats = display.get_dmabuf_formats() if display and hasattr(display, "get_dmabuf_formats") else None
+        if formats is not None:
+            for idx in range(formats.get_n_formats()):
+                fourcc, mod = formats.get_format(idx)
+                if fourcc in modifiers and mod != DRM_FORMAT_MOD_INVALID and mod not in modifiers[fourcc]:
+                    modifiers[fourcc].append(int(mod))
+    except Exception as exc:
+        logger.debug("Could not inspect Gdk.Display DMA-BUF formats: %s", exc)
+
+    for fourcc, mods in modifiers.items():
+        if DRM_FORMAT_MOD_LINEAR not in mods:
+            mods.append(DRM_FORMAT_MOD_LINEAR)
+    return {fourcc: tuple(mods) for fourcc, mods in modifiers.items()}
+
+
+def init_dmabuf_allocator(widget: Any, *, env: Optional[Mapping[str, str]] = None) -> bool:
+    """Initialize explicit-modifier GBM DMA-BUF allocator once per realization."""
+    widget._cross_gpu_active = is_cross_gpu_dri_prime(env)
+    pool = getattr(widget, "fbo_pool", None)
+    if pool is None:
+        return False
+    existing = getattr(pool, "dmabuf_allocator", None)
+    if existing is not None:
+        existing.close()
+        pool.dmabuf_allocator = None
+
+    try:
+        from gi.repository import Gdk
+    except ImportError:
+        return False
+
+    if not hasattr(Gdk, "DmabufTextureBuilder") or not gl_bindings.dmabuf_export_available():
+        return False
+
+    egl_display = (
+        gl_bindings.eglGetCurrentDisplay() if gl_bindings.eglGetCurrentDisplay else None
+    )
+    render_node = gl_bindings.query_current_egl_render_node()
+    if not egl_display or not render_node:
+        return False
+
+    display = widget.get_display() if hasattr(widget, "get_display") else None
+    modifiers = collect_dmabuf_modifiers(display, cross_gpu=widget._cross_gpu_active)
+    allocator = GbmDmabufAllocator.open(render_node, egl_display, modifiers)
+    if allocator is None:
+        return False
+
+    pool.dmabuf_allocator = allocator
+    logger.info(
+        "Initialized explicit-modifier GBM DMA-BUF allocator on %s (cross_gpu=%s)",
+        render_node,
+        widget._cross_gpu_active,
+    )
+    return True
+
+
+def _is_offload_enabled(offload: Any) -> bool:
+    if offload is None or not hasattr(offload, "get_enabled"):
+        return False
+    state = offload.get_enabled()
+    try:
+        from gi.repository import Gtk
+
+        if hasattr(Gtk, "GraphicsOffloadEnabled"):
+            return state == Gtk.GraphicsOffloadEnabled.ENABLED
+    except ImportError:
+        pass
+    return str(state).endswith("ENABLED")
+
+
+def disable_graphics_offload_fail_closed(widget: Any, reason: str) -> None:
+    """Disable GraphicsOffload when cross-GPU explicit DMA-BUF export is unavailable."""
+    widget._prefer_dmabuf = False
+    window = getattr(widget, "_window", None)
+    offload = getattr(window, "offload", None) if window else None
+    if offload is None or not hasattr(offload, "set_enabled"):
+        return
+    try:
+        from gi.repository import Gtk
+
+        disabled_val = getattr(
+            getattr(Gtk, "GraphicsOffloadEnabled", None), "DISABLED", 1
+        )
+    except ImportError:
+        disabled_val = 1
+    if _is_offload_enabled(offload):
+        logger.warning("%s", reason)
+        offload.set_enabled(disabled_val)
+
+
+def sync_graphics_offload_policy(
+    widget: Any, *, env: Optional[Mapping[str, str]] = None
+) -> bool:
+    """Align DMA-BUF FBO preference with Gtk.GraphicsOffload and cross-GPU safety."""
+    if env is not None:
+        widget._cross_gpu_active = is_cross_gpu_dri_prime(env)
+    cross_gpu = bool(getattr(widget, "_cross_gpu_active", False))
+    window = getattr(widget, "_window", None)
+    offload = getattr(window, "offload", None) if window else None
+    offload_enabled = _is_offload_enabled(offload)
+    allocator = getattr(getattr(widget, "fbo_pool", None), "dmabuf_allocator", None)
+
+    if offload_enabled and allocator is not None:
+        widget._prefer_dmabuf = True
+        return True
+
+    widget._prefer_dmabuf = False
+    if offload_enabled and cross_gpu and allocator is None and getattr(widget, "mpv_ctx", None) is not None:
+        disable_graphics_offload_fail_closed(
+            widget,
+            "Disabling Graphics Offload because explicit-modifier DMA-BUF export "
+            "is unavailable under cross-GPU DRI_PRIME",
+        )
+    return False
+
+
+def _on_offload_enabled_changed(widget: Any) -> None:
+    prev = bool(getattr(widget, "_prefer_dmabuf", False))
+    curr = sync_graphics_offload_policy(widget)
+    if curr != prev and getattr(widget, "mpv_ctx", None) is not None:
+        widget._schedule_render(force_redraw=True)
+
+
+def connect_offload_signal(widget: Any) -> None:
+    """Watch window.offload::enabled changes while integrated with a window."""
+    disconnect_offload_signal(widget)
+    window = getattr(widget, "_window", None)
+    offload = getattr(window, "offload", None) if window else None
+    if offload is None or not hasattr(offload, "connect"):
+        return
+    try:
+        widget._offload_signal_id = offload.connect(
+            "notify::enabled", lambda *_args: _on_offload_enabled_changed(widget)
+        )
+        widget._connected_offload = offload
+    except Exception:
+        widget._offload_signal_id = None
+        widget._connected_offload = None
+
+
+def disconnect_offload_signal(widget: Any) -> None:
+    """Disconnect window.offload::enabled handler if connected."""
+    offload = getattr(widget, "_connected_offload", None)
+    sig_id = getattr(widget, "_offload_signal_id", None)
+    if offload is not None and sig_id:
+        try:
+            offload.disconnect(sig_id)
+        except Exception:
+            pass
+    widget._connected_offload = None
+    widget._offload_signal_id = None
 
 
 def update_cached_hdr_support(widget: Any, check_hdr_support_fn: Callable[..., bool]) -> None:

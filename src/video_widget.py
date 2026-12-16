@@ -49,7 +49,7 @@ from .gl_bindings import (
     get_proc_address,
 )
 
-from .gl_renderer import GLFramebufferPool
+from .gl_renderer import DmabufExportInfo, GLFramebufferPool
 from .hdr_controller import HdrController
 from .hdr_detection import check_hdr_support
 from .render_backend import (
@@ -69,18 +69,24 @@ from .render_backend import (
 from .utils import get_display_param, idle_add_once, mpv_prop
 from .video_widget_lifecycle import (
     capture_video_selection_for_context_restore,
+    connect_offload_signal,
     connect_realize_signals,
+    disable_graphics_offload_fail_closed,
+    disconnect_offload_signal,
     handle_first_frame_confirmed,
     handle_hdr_controller_change,
+    init_dmabuf_allocator,
     push_output_hint,
     record_realized_runtime,
     reset_realized_frame_flags,
     reset_render_session_state,
+    sync_graphics_offload_policy,
     update_cached_hdr_support,
     update_cached_scale_and_limits,
 )
 from .video_widget_render import (
     attach_or_wait_fence,
+    build_dmabuf_texture,
     dispatch_first_media_frame,
     fence_and_check_superseded,
     handle_render_error,
@@ -174,6 +180,11 @@ class MpvVideoWidget(Gtk.Widget):
         self._cached_scale: float = 1.0
         self._cached_max_width: int = 0
         self._cached_max_height: int = 0
+        self._prefer_dmabuf: bool = False
+        self._dmabuf_active: bool = False
+        self._cross_gpu_active: bool = False
+        self._offload_signal_id: Optional[int] = None
+        self._connected_offload: Optional[Any] = None
 
         # Delegate HDR state and mpv property observers to HdrController
         self.hdr_controller = HdrController(
@@ -189,6 +200,8 @@ class MpvVideoWidget(Gtk.Widget):
     def setup_window_integration(self, window):
         """Clean integration hook for window-level HDR UI (e.g. hdr_menu_btn)."""
         self._window = window
+        connect_offload_signal(self)
+        sync_graphics_offload_policy(self)
 
     def realize_render_context(self) -> None:
         """Initialize the GLArea before opening media in an unmapped window."""
@@ -338,6 +351,9 @@ class MpvVideoWidget(Gtk.Widget):
             return
 
         reset_realized_frame_flags(self)
+        self._dmabuf_active = False
+        init_dmabuf_allocator(self)
+        sync_graphics_offload_policy(self)
         self._update_cached_hdr_support()
         connect_realize_signals(self)
 
@@ -475,44 +491,62 @@ class MpvVideoWidget(Gtk.Widget):
         pending_pixel_samples,
         rendered_media_frame,
     ) -> bool:
-        builder = Gdk.GLTextureBuilder()
-        builder.set_context(self.gl_area.get_context())
-        builder.set_id(slot.resource.texture_id.value)
-        builder.set_width(scaled_w)
-        builder.set_height(scaled_h)
-        builder.set_format(
-            Gdk.MemoryFormat.R16G16B16A16_FLOAT if use_float else Gdk.MemoryFormat.R8G8B8A8
-        )
-
         if color_state_target == "rec2100-pq":
             try:
-                builder.set_color_state(Gdk.ColorState.get_rec2100_pq())
+                cs_obj: Optional[Any] = Gdk.ColorState.get_rec2100_pq()
                 color_state = "rec2100-pq"
             except AttributeError:
+                cs_obj = None
                 color_state = "unavailable"
         else:
             try:
-                builder.set_color_state(Gdk.ColorState.get_srgb())
+                cs_obj = Gdk.ColorState.get_srgb()
                 color_state = "srgb"
             except AttributeError:
+                cs_obj = None
                 color_state = "unavailable"
-
-        if not attach_or_wait_fence(self, builder, slot, GL_CLIENT_WAIT_TIMEOUT_NS, _MODULE):
-            return GLib.SOURCE_REMOVE
 
         def on_texture_release(user_data):
             self.fbo_pool.release_buffer(slot)
 
-        published_fallback: Optional[Any] = None
-        try:
-            texture = builder.build(destroy=on_texture_release, data=id(slot))
-        except (TypeError, ValueError):
-            logging.warning(
-                "Gdk.GLTextureBuilder.build with destroy-notify not supported. "
-                "Using fallback release mechanism."
+        dmabuf = getattr(getattr(slot, "resource", None), "dmabuf", None)
+        if isinstance(dmabuf, DmabufExportInfo):
+            texture, published_fallback = build_dmabuf_texture(
+                self,
+                slot,
+                scaled_w,
+                scaled_h,
+                cs_obj,
+                on_texture_release,
+                Gdk,
             )
-            texture = builder.build()
-            published_fallback = slot
+            self._dmabuf_active = True
+        else:
+            builder = Gdk.GLTextureBuilder()
+            builder.set_context(self.gl_area.get_context())
+            builder.set_id(slot.resource.texture_id.value)
+            builder.set_width(scaled_w)
+            builder.set_height(scaled_h)
+            builder.set_format(
+                Gdk.MemoryFormat.R16G16B16A16_FLOAT if use_float else Gdk.MemoryFormat.R8G8B8A8
+            )
+            if cs_obj is not None:
+                builder.set_color_state(cs_obj)
+
+            if not attach_or_wait_fence(self, builder, slot, GL_CLIENT_WAIT_TIMEOUT_NS, _MODULE):
+                return GLib.SOURCE_REMOVE
+
+            published_fallback = None
+            try:
+                texture = builder.build(destroy=on_texture_release, data=id(slot))
+            except (TypeError, ValueError):
+                logging.warning(
+                    "Gdk.GLTextureBuilder.build with destroy-notify not supported. "
+                    "Using fallback release mechanism."
+                )
+                texture = builder.build()
+                published_fallback = slot
+            self._dmabuf_active = False
 
         # Fallback path (no destroy-notify): release the *previous* fallback
         # slot only after the new texture has been published.
@@ -575,10 +609,25 @@ class MpvVideoWidget(Gtk.Widget):
             render_epoch = None
 
         self.gl_area.make_current()
-        slot = self.fbo_pool.acquire(scaled_w, scaled_h, is_float=use_float)
+        prefer_dmabuf = bool(getattr(self, "_prefer_dmabuf", False))
+        if prefer_dmabuf:
+            slot = self.fbo_pool.acquire(
+                scaled_w, scaled_h, is_float=use_float, use_dmabuf=True
+            )
+        else:
+            slot = self.fbo_pool.acquire(scaled_w, scaled_h, is_float=use_float)
         if not slot:
             logging.warning("FBO pool exhausted (total dropped: %d), dropping frame", self.fbo_pool.dropped_frames)
             return GLib.SOURCE_REMOVE
+        if (
+            prefer_dmabuf
+            and getattr(self, "_cross_gpu_active", False)
+            and not isinstance(getattr(getattr(slot, "resource", None), "dmabuf", None), DmabufExportInfo)
+        ):
+            disable_graphics_offload_fail_closed(
+                self,
+                "Disabling Graphics Offload after DMA-BUF allocation fallback under cross-GPU DRI_PRIME",
+            )
 
         render_error = None
         pending_pixel_samples = None
@@ -675,6 +724,8 @@ class MpvVideoWidget(Gtk.Widget):
             self.fbo_pool.release_buffer(self._fallback_slot)
             self._fallback_slot = None
 
+        self._dmabuf_active = False
+        self._prefer_dmabuf = False
         if hasattr(self, "fbo_pool") and self.fbo_pool:
             try:
                 self.fbo_pool.release_all()
@@ -691,6 +742,7 @@ class MpvVideoWidget(Gtk.Widget):
         self._shutdown_render_context_for_area(area)
 
     def do_dispose(self):
+        disconnect_offload_signal(self)
         if hasattr(self, "gl_area") and self.gl_area and self.gl_area.get_parent() == self:
             self.gl_area.unparent()
         if (

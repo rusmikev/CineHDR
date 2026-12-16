@@ -542,5 +542,104 @@ class TestVideoWidgetLifecycleAndHdrWiring(unittest.TestCase):
         self.assertTrue(widget._hdr_controller_disconnected)
 
 
+class TestDmabufGraphicsOffload(unittest.TestCase):
+    """Tests for explicit-modifier DMA-BUF offload and cross-GPU fail-closed guards."""
+
+    def test_collect_dmabuf_modifiers_cross_gpu_vs_same_gpu(self):
+        from src.gl_bindings import (
+            DRM_FORMAT_ABGR8888,
+            DRM_FORMAT_ABGR16161616F,
+            DRM_FORMAT_MOD_INVALID,
+            DRM_FORMAT_MOD_LINEAR,
+        )
+        from src.video_widget_lifecycle import collect_dmabuf_modifiers
+
+        cross = collect_dmabuf_modifiers(None, cross_gpu=True)
+        self.assertEqual(
+            cross,
+            {
+                DRM_FORMAT_ABGR8888: (DRM_FORMAT_MOD_LINEAR,),
+                DRM_FORMAT_ABGR16161616F: (DRM_FORMAT_MOD_LINEAR,),
+            },
+        )
+
+        pairs = [
+            (DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_INVALID),
+            (DRM_FORMAT_ABGR8888, 0x0200000000401B03),
+            (DRM_FORMAT_ABGR16161616F, DRM_FORMAT_MOD_INVALID),
+            (DRM_FORMAT_ABGR16161616F, 0x0200000000401B03),
+        ]
+        fake_formats = SimpleNamespace(
+            get_n_formats=lambda: len(pairs),
+            get_format=lambda i: pairs[i],
+        )
+        fake_display = SimpleNamespace(get_dmabuf_formats=lambda: fake_formats)
+        same = collect_dmabuf_modifiers(fake_display, cross_gpu=False)
+        self.assertEqual(
+            same[DRM_FORMAT_ABGR8888],
+            (0x0200000000401B03, DRM_FORMAT_MOD_LINEAR),
+        )
+        self.assertNotIn(DRM_FORMAT_MOD_INVALID, same[DRM_FORMAT_ABGR16161616F])
+
+    def test_publish_rendered_slot_uses_dmabuf_texture_builder(self):
+        from src.gl_bindings import DRM_FORMAT_ABGR16161616F, DRM_FORMAT_MOD_LINEAR
+        from src.gl_renderer import DmabufExportInfo
+
+        widget = _make_render_widget()
+        widget._dmabuf_active = False
+        widget.get_display = MagicMock(return_value="mock-display")
+        slot = SimpleNamespace(
+            resource=SimpleNamespace(
+                texture_id=SimpleNamespace(value=12),
+                dmabuf=DmabufExportInfo(
+                    fourcc=DRM_FORMAT_ABGR16161616F,
+                    modifier=DRM_FORMAT_MOD_LINEAR,
+                    fds=(17,),
+                    strides=(15360,),
+                    offsets=(0,),
+                ),
+            ),
+            fence=None,
+        )
+        fake_builder = MagicMock()
+        fake_texture = object()
+        fake_builder.build.return_value = fake_texture
+
+        with patch("src.video_widget.Gdk.DmabufTextureBuilder", return_value=fake_builder), \
+             patch("src.video_widget.Gdk.ColorState.get_rec2100_pq", return_value="pq-cs"):
+            widget._publish_rendered_slot(
+                slot, 1920, 1080, True, "rec2100-pq", 1, None, None
+            )
+
+        self.assertTrue(widget._dmabuf_active)
+        self.assertIs(widget.current_texture, fake_texture)
+        self.assertEqual(widget.render_color_state, "rec2100-pq")
+        fake_builder.set_display.assert_called_once_with("mock-display")
+        fake_builder.set_fourcc.assert_called_once_with(DRM_FORMAT_ABGR16161616F)
+        fake_builder.set_modifier.assert_called_once_with(DRM_FORMAT_MOD_LINEAR)
+        fake_builder.set_fd.assert_called_once_with(0, 17)
+        fake_builder.set_stride.assert_called_once_with(0, 15360)
+        fake_builder.set_color_state.assert_called_once_with("pq-cs")
+
+    def test_sync_offload_disables_cross_gpu_when_dmabuf_allocator_unavailable(self):
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gtk
+        from src.video_widget_lifecycle import sync_graphics_offload_policy
+
+        offload = MagicMock()
+        offload.get_enabled.return_value = Gtk.GraphicsOffloadEnabled.ENABLED
+        widget = _make_render_widget()
+        widget.fbo_pool = SimpleNamespace(dmabuf_allocator=None)
+        widget._window = SimpleNamespace(offload=offload)
+
+        result = sync_graphics_offload_policy(widget, env={"DRI_PRIME": "pci-0000_03_00_0"})
+
+        self.assertFalse(result)
+        self.assertFalse(widget._prefer_dmabuf)
+        offload.set_enabled.assert_called_once_with(Gtk.GraphicsOffloadEnabled.DISABLED)
+
+
 if __name__ == "__main__":
     unittest.main()
