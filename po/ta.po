@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: io.github.diegopvlk.Cine\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 08:37-0300\n"
+"POT-Creation-Date: 2026-12-16 13:04+0500\n"
 "PO-Revision-Date: 2026-06-29 16:01+0000\n"
 "Last-Translator: Diego Povliuk <diego.pvlk@gmail.com>\n"
 "Language-Team: Tamil <https://hosted.weblate.org/projects/cine/app/ta/>\n"
@@ -18,40 +18,53 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2026.7.dev0\n"
 
-#: data/io.github.diegopvlk.Cine.desktop.in:2 src/main.py:158 src/mpris.py:147
-#: src/mpris.py:365 src/window.py:136 src/window.py:2095 src/window.blp:6
-#: src/window.blp:81 src/window.blp:450
-msgid "Cine"
+#: data/io.github.rusmikev.CineHDR.desktop.in:2 src/main.py:281
+#: src/mpris.py:152 src/mpris.py:370 src/window.py:315 src/window.blp:6
+#: src/window.blp:81 src/window.blp:452
+#, fuzzy
+#| msgid "Cine"
+msgid "CineHDR"
 msgstr "சினி"
 
-#: data/io.github.diegopvlk.Cine.desktop.in:3
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:23
+#: data/io.github.rusmikev.CineHDR.desktop.in:3
 msgid "Play your videos"
 msgstr "உங்கள் வீடியோக்களை இயக்கவும்"
 
 #. TRANSLATORS: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/io.github.diegopvlk.Cine.desktop.in:10
+#: data/io.github.rusmikev.CineHDR.desktop.in:10
 msgid "Audio;Video;Movie;TV;Film;Clip;Player;Cine;mpv;"
 msgstr "பாடல்;காணொளி;திரைப்படம்;தொக;படம்;வெட்டு;இயக்கி;சினி;mpv;"
 
-#: data/io.github.diegopvlk.Cine.desktop.in:18 src/shortcuts-dialog.blp:11
+#: data/io.github.rusmikev.CineHDR.desktop.in:18 src/shortcuts-dialog.blp:11
 #: src/window.blp:130
 msgid "New Window"
 msgstr "புதிய சாளரம்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:25
-msgid ""
-"Cine combines a clean interface with a high-performance engine to deliver a "
-"seamless viewing experience."
-msgstr ""
-"Cine ஒரு உயர் செயல்திறன் இயந்திரத்துடன் தூய்மையான இடைமுகத்தை ஒருங்கிணைத்து தடையற்ற "
-"பார்வை அனுபவத்தை வழங்குகிறது."
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:20
+#, fuzzy
+#| msgid "Play your videos"
+msgid "Play your videos with HDR support"
+msgstr "உங்கள் வீடியோக்களை இயக்கவும்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:27
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:22
+msgid ""
+"CineHDR is an HDR-enabled fork of Cine. It combines a clean interface with a "
+"high-performance MPV engine and adds Wayland HDR color state signaling to "
+"pass HDR signal to compatible compositors."
+msgstr ""
+
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:24
+msgid ""
+"HDR Support: HDR content is rendered to a Rec.2100 PQ output surface and "
+"presented through GTK/Wayland color management (HDR10/HLG presentation with "
+"limited Dolby Vision fallback)"
+msgstr ""
+
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:25
 msgid "Simple Design: A refined, distraction-free interface"
 msgstr "எளிய வடிவமைப்பு: சுத்திகரிக்கப்பட்ட, கவனச்சிதறல் இல்லாத இடைமுகம்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:28
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:26
 msgid ""
 "MPV-Based: Leverages the robust power of MPV for great playback and format "
 "support"
@@ -59,35 +72,99 @@ msgstr ""
 "MPV அடிப்படையிலானது: சிறந்த பின்னணி மற்றும் வடிவமைப்பு ஆதரவுக்காக MPVயின் வலுவான "
 "சக்தியைப் பயன்படுத்துகிறது"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:29
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:27
 msgid ""
 "Audio and Subtitles: Control track selection and synchronization for both"
 msgstr ""
 "ஆடியோ மற்றும் வசன வரிகள்: டிராக் தேர்வு மற்றும் இரண்டின் ஒத்திசைவைக் கட்டுப்படுத்தவும்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:30
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:28
 msgid ""
 "Video Controls: Easily adjust brightness, contrast, zoom, aspect ratio, etc."
 msgstr ""
 "வீடியோ கட்டுப்பாடுகள்: ஒளி, மாறுபாடு, சூம், விகித விகிதம் போன்றவற்றை எளிதாக "
 "சரிசெய்யவும்."
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:42
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:40
 msgid "Video Playing"
 msgstr "வீடியோ விளையாடுகிறது"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:46
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:44
 msgid "Video Options"
 msgstr "வீடியோ விருப்பங்கள்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:50 src/preferences.blp:5
-#: src/preferences.blp:77 src/window.blp:131 src/window.blp:566
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:48 src/preferences.blp:5
+#: src/preferences.blp:77 src/window.blp:131 src/window.blp:568
 msgid "Preferences"
 msgstr "விருப்பத்தேர்வுகள்"
 
-#: data/io.github.diegopvlk.Cine.metainfo.xml.in:54
+#: data/io.github.rusmikev.CineHDR.metainfo.xml.in:52
 msgid "Main Window"
 msgstr "முதன்மையான சாளரம்"
+
+#: src/hdr_diagnostics.py:155 src/hdr_diagnostics.blp:17
+msgid "Copy diagnostics"
+msgstr ""
+
+#: src/hdr_diagnostics.py:257 src/preferences.py:451
+msgid "Copied"
+msgstr "நகலெடுக்கப்பட்டது"
+
+#: src/hdr_diagnostics.py:322
+msgid "No video loaded"
+msgstr ""
+
+#: src/hdr_diagnostics.py:324 src/hdr_diagnostics.py:337
+#: src/hdr_diagnostics.py:339 src/hdr_diagnostics.py:372
+#: src/hdr_diagnostics.py:378
+msgid "Unknown"
+msgstr ""
+
+#: src/hdr_diagnostics.py:362
+msgid "GPU Acceleration active"
+msgstr ""
+
+#: src/hdr_diagnostics.py:366 src/hdr_diagnostics.py:375
+msgid "Software / CPU Decoding"
+msgstr ""
+
+#: src/hdr_diagnostics.py:370
+msgid "Unknown (configured: "
+msgstr ""
+
+#: src/hdr_menu.py:120 src/hdr_menu.blp:165 src/preferences.blp:83
+#, fuzzy
+#| msgid "Next"
+msgid "GPU Next"
+msgstr "அடுத்தது"
+
+#: src/hdr_menu.py:122
+msgid "Standard Renderer"
+msgstr ""
+
+#: src/hdr_menu.py:124
+msgid "Not initialized"
+msgstr ""
+
+#: src/hdr_menu.py:131
+#, python-brace-format
+msgid "{renderer} — stopped"
+msgstr ""
+
+#: src/hdr_menu.py:135
+#, python-brace-format
+msgid "Current session: {renderer}"
+msgstr ""
+
+#: src/hdr_menu.py:162
+msgid ""
+"Developer environment override is active. The saved choice will apply after "
+"the override is removed."
+msgstr ""
+
+#: src/hdr_menu.py:172 src/hdr_menu.blp:190
+msgid "Restart required to use this renderer selection."
+msgstr ""
 
 #: src/history.py:52 src/history.py:56
 msgid "Load All"
@@ -97,7 +174,7 @@ msgstr "அனைத்தையும் ஏற்றவும்"
 msgid "Remove from History"
 msgstr "வரலாற்றிலிருந்து நீக்கு"
 
-#: src/history.py:208 src/playlist.py:417
+#: src/history.py:208 src/playlist.py:445
 msgid "Open Item Location"
 msgstr "உருப்படி இருப்பிடத்தைத் திறக்கவும்"
 
@@ -113,12 +190,24 @@ msgstr "ரத்துசெய்"
 msgid "Clear All"
 msgstr "அனைத்தையும் அழி"
 
-#: src/main.py:125 src/playlist.py:312 src/window.py:1820
+#: src/main.py:138
+msgid "Enable experimental GTK color management (sets GDK_DEBUG=color-mgmt)"
+msgstr ""
+
+#: src/main.py:166
+msgid "GPU Next is unavailable. Using the standard renderer."
+msgstr ""
+
+#: src/main.py:235 src/playlist.py:321 src/playlist.py:360
 msgid "File Error"
 msgstr "கோப்பு பிழை"
 
+#: src/main.py:285
+msgid "Unofficial fork of Cine with HDR playback support, improved with AI."
+msgstr ""
+
 #. Translators: Replace "translator-credits" with your name/username, and optionally an email or URL.
-#: src/main.py:168
+#: src/main.py:293
 msgid "translator-credits"
 msgstr "TamilNeram <anishprabu.t@gmail.com>"
 
@@ -126,58 +215,64 @@ msgstr "TamilNeram <anishprabu.t@gmail.com>"
 msgid "Search"
 msgstr "தேடல்"
 
-#: src/playlist.py:176 src/playlist.py:184 src/playlist.py:456
-#: src/preferences.py:359 src/playlist.blp:52
+#: src/playlist.py:176 src/playlist.py:184 src/playlist.py:484
+#: src/preferences.py:421 src/playlist.blp:52
 msgid "Save Playlist"
 msgstr "பிளேலிச்ட்டை சேமிக்கவும்"
 
-#: src/playlist.py:179 src/preferences.blp:125 src/preferences.blp:160
+#: src/playlist.py:179 src/preferences.blp:134 src/preferences.blp:169
 msgid ""
 "Requires flatpak permission to read the folder where the video is stored"
 msgstr "வீடியோ சேமிக்கப்பட்டுள்ள கோப்புறையைப் படிக்க பிளாட்பாக் இசைவு தேவை"
 
-#: src/playlist.py:418
+#: src/playlist.py:446
 msgid "Remove from Playlist"
 msgstr "பிளேலிச்ட்டில் இருந்து அகற்று"
 
-#: src/playlist.py:457 src/playlist.blp:16 src/window.blp:357
-#: src/window.blp:568
+#: src/playlist.py:485 src/playlist.blp:16 src/window.blp:359
+#: src/window.blp:570
 msgid "Playlist"
 msgstr "பிளேலிச்ட்"
 
-#: src/playlist.py:477
+#: src/playlist.py:505
 #, python-brace-format
 msgid "{n} item"
 msgid_plural "{n} items"
 msgstr[0] "{n} உருப்படி"
 msgstr[1] "{n} உருப்படிகள்"
 
-#: src/preferences.py:356
+#: src/preferences.py:138
+msgid ""
+"Developer environment override is active. The saved choice will apply after "
+"the override is removed, not after a restart with the same override."
+msgstr ""
+
+#: src/preferences.py:418
 msgid "Some features require extra permission to work properly:"
 msgstr "சில அம்சங்கள் சரியாகச் செயல்பட கூடுதல் அனுமதி தேவை:"
 
-#: src/preferences.py:357
+#: src/preferences.py:419
 msgid "Auto load subtitle file"
 msgstr "வசனக் கோப்பை தானாக ஏற்றவும்"
 
-#: src/preferences.py:358
+#: src/preferences.py:420
 msgid "Auto add files from the same folder to playlist"
 msgstr "பிளேலிச்ட்டில் ஒரே கோப்புறையிலிருந்து கோப்புகளைத் தானாகச் சேர்க்கவும்"
 
-#: src/preferences.py:360 src/preferences.blp:108
+#: src/preferences.py:422 src/preferences.blp:117
 msgid "Restore Saved Session"
 msgstr "சேமித்த அமர்வை மீட்டமை"
 
-#: src/preferences.py:361 src/preferences.blp:143
+#: src/preferences.py:423 src/preferences.blp:152
 msgid "Save Video Position on Close"
 msgstr "வீடியோ நிலையை மூடும்போது சேமிக்கவும்"
 
-#: src/preferences.py:362 src/history.blp:5 src/shortcuts-dialog.blp:61
-#: src/window.blp:116 src/window.blp:482 src/window.blp:567
+#: src/preferences.py:424 src/history.blp:5 src/shortcuts-dialog.blp:61
+#: src/window.blp:116 src/window.blp:484 src/window.blp:569
 msgid "Watch History"
 msgstr "பார்த்த வரலாறு"
 
-#: src/preferences.py:366
+#: src/preferences.py:428
 msgid ""
 "If you wish to use those features, install Flatseal for granular folder "
 "control, or run this command to grant access to all folders in the system:"
@@ -186,24 +281,20 @@ msgstr ""
 "Flatseal ஐ நிறுவவும் அல்லது கணினியில் உள்ள அனைத்து கோப்புறைகளுக்கும் அணுகலை வழங்க இந்த "
 "கட்டளையை இயக்கவும்:"
 
-#: src/preferences.py:372
+#: src/preferences.py:434
 msgid "Extra permission enabled."
 msgstr "கூடுதல் இசைவு இயக்கப்பட்டது."
 
-#: src/preferences.py:388
-msgid "Copied"
-msgstr "நகலெடுக்கப்பட்டது"
-
-#: src/preferences.py:394 src/preferences.blp:58
+#: src/preferences.py:457 src/preferences.blp:58
 msgid "Copy"
 msgstr "நகலெடு"
 
-#: src/save_session.py:69
+#: src/save_session.py:76
 msgid "Session Restored"
 msgstr "அமர்வு மீட்டமைக்கப்பட்டது"
 
 #: src/shortcuts.py:28 src/shortcuts.py:29 src/shortcuts.py:30
-#: src/shortcuts.py:31 src/window.py:2018 src/window.blp:213
+#: src/shortcuts.py:31 src/window.blp:213
 msgid "Volume"
 msgstr "தொகுதி"
 
@@ -216,8 +307,8 @@ msgid "Volume Decrease"
 msgstr "வால்யூம் குறைவு"
 
 #: src/shortcuts.py:32 src/shortcuts.py:33 src/shortcuts.py:34
-#: src/preferences.blp:276 src/preferences.blp:288 src/window.blp:192
-#: src/window.blp:554
+#: src/preferences.blp:281 src/preferences.blp:293 src/window.blp:192
+#: src/window.blp:556
 msgid "Play/Pause"
 msgstr "விளையாடு/இடைநிறுத்தம்"
 
@@ -226,7 +317,7 @@ msgid "Show/Hide Subtitles"
 msgstr "வசனங்களைக் காட்டு/மறை"
 
 #: src/shortcuts.py:36 src/shortcuts.py:37 src/shortcuts.py:165
-#: src/shortcuts.py:229 src/window.py:765 src/window.blp:260
+#: src/shortcuts.py:229 src/window.blp:260
 msgid "Subtitles"
 msgstr "வசன வரிகள்"
 
@@ -250,7 +341,7 @@ msgstr "அடுத்த இரண்டாம் நிலை வசன வ�
 msgid "Previous Secondary Subtitle Track"
 msgstr "முந்தைய இரண்டாம் நிலை வசன வரிகள்"
 
-#: src/shortcuts.py:40 src/shortcuts.py:41 src/window.py:770 src/window.blp:275
+#: src/shortcuts.py:40 src/shortcuts.py:41 src/window.blp:275
 msgid "Audio"
 msgstr "ஆடியோ"
 
@@ -278,12 +369,11 @@ msgstr "5வி பின்நோக்கி தேடு"
 msgid "Seek 5s Forward"
 msgstr "சீக் 5 வி ஃபார்வர்டு"
 
-#: src/shortcuts.py:46 src/shortcuts.py:47 src/window.py:1966
-#: src/window.blp:373
+#: src/shortcuts.py:46 src/shortcuts.py:47 src/window.blp:375
 msgid "Fullscreen"
 msgstr "முழு திரை"
 
-#: src/shortcuts.py:48 src/window.py:1966
+#: src/shortcuts.py:48
 msgid "Exit Fullscreen"
 msgstr "முழுத்திரையிலிருந்து வெளியேறு"
 
@@ -325,7 +415,7 @@ msgstr "வசனங்களை மேலே நகர்த்தவும்"
 msgid "Move Subtitles Down"
 msgstr "வசனங்களை கீழே நகர்த்தவும்"
 
-#: src/shortcuts.py:66 src/shortcuts.py:67 src/preferences.blp:236
+#: src/shortcuts.py:66 src/shortcuts.py:67 src/preferences.blp:241
 msgid "Subtitle Scale"
 msgstr "வசன அளவுகோல்"
 
@@ -386,15 +476,15 @@ msgstr "புள்ளிவிவரங்கள்"
 msgid "Statistics Overlay"
 msgstr "புள்ளிவிவர மேலடுக்கு"
 
-#: src/shortcuts.py:80 src/window.blp:334
+#: src/shortcuts.py:80 src/window.blp:336
 msgid "Set/Clear A-B Loop Points"
 msgstr "A-B லூப் புள்ளிகளை அமைக்கவும்/அழிக்கவும்"
 
-#: src/shortcuts.py:81 src/window.py:1271 src/window.blp:346
+#: src/shortcuts.py:81 src/window.blp:348
 msgid "Loop"
 msgstr "லூப்"
 
-#: src/shortcuts.py:81 src/window.py:1268
+#: src/shortcuts.py:81
 msgid "Loop File"
 msgstr "லூப் கோப்பு"
 
@@ -487,96 +577,252 @@ msgstr "பின்னணி"
 msgid "Miscellaneous"
 msgstr "மற்றவை"
 
-#: src/window.py:625 src/window.blp:111
-msgid "Add Subtitle Track"
-msgstr "சப்டைட்டில் டிராக்கைச் சேர்க்கவும்"
-
-#: src/window.py:627 src/window.py:636
-msgid "None"
-msgstr "எதுவுமில்லை"
-
-#: src/window.py:634 src/window.blp:112
-msgid "Add Audio Track"
-msgstr "ஆடியோ டிராக்கைச் சேர்க்கவும்"
-
-#: src/window.py:669
-msgid "Track"
-msgstr "மின்தடம்"
-
-#: src/window.py:712 src/playlist.blp:31 src/window.blp:106
-msgid "Add Folder"
-msgstr "கோப்புறையைச் சேர்"
-
-#: src/window.py:712 src/shortcuts-dialog.blp:21 src/window.blp:100
-#: src/window.blp:495 src/window.blp:561
-msgid "Open Folder"
-msgstr "கோப்புறையைத் திறக்கவும்"
-
-#: src/window.py:739 src/shortcuts-dialog.blp:16 src/window.blp:99
-#: src/window.blp:560
+#: src/window.py:507 src/shortcuts-dialog.blp:16 src/window.blp:99
+#: src/window.blp:562
 msgid "Open Files"
 msgstr "கோப்புகளைத் திறக்கவும்"
 
-#: src/window.py:742 src/playlist.blp:26 src/window.blp:105
+#: src/window.py:510 src/playlist.blp:26 src/window.blp:105
 msgid "Add Files"
 msgstr "கோப்புகளைச் சேர்"
 
-#: src/window.py:746
+#: src/window.py:514
 msgid "Add Subtitle"
 msgstr "வசனத்தைச் சேர்க்கவும்"
 
-#: src/window.py:749
+#: src/window.py:517
 msgid "Add Audio"
 msgstr "ஆடியோவைச் சேர்க்கவும்"
 
-#: src/window.py:774
-msgid "Media"
-msgstr "ஊடகம்"
+#: src/hdr_diagnostics.blp:5
+#, fuzzy
+#| msgid "Video Options"
+msgid "Video Output Diagnostics"
+msgstr "வீடியோ விருப்பங்கள்"
 
-#: src/window.py:848
-msgid "Session Saved"
-msgstr "அமர்வு சேமிக்கப்பட்டது"
+#: src/hdr_diagnostics.blp:26
+msgid "Refresh"
+msgstr ""
 
-#: src/window.py:856 src/playlist.blp:36 src/window.blp:107
-msgid "Add URL"
-msgstr "கூட்டு முகவரி"
+#: src/hdr_diagnostics.blp:37 src/hdr_menu.blp:139
+msgid "Video Renderer"
+msgstr ""
 
-#: src/window.py:856 src/shortcuts-dialog.blp:26 src/window.blp:101
-#: src/window.blp:504 src/window.blp:562
-msgid "Open URL"
-msgstr "URLஐத் திறக்கவும்"
+#: src/hdr_diagnostics.blp:38
+msgid "Changes apply after restarting CineHDR."
+msgstr ""
 
-#: src/window.py:869
-msgid "URL"
-msgstr "முகவரி"
+#: src/hdr_diagnostics.blp:41
+msgid "Current Renderer"
+msgstr ""
 
-#: src/window.py:877 src/playlist.blp:22
-msgid "Add"
-msgstr "கூட்டு"
+#: src/hdr_diagnostics.blp:46
+msgid "After Restart"
+msgstr ""
 
-#: src/window.py:877 src/window.blp:93
-msgid "Open"
-msgstr "திற"
+#: src/hdr_diagnostics.blp:51
+#, fuzzy
+#| msgid "Statistics"
+msgid "Status"
+msgstr "புள்ளிவிவரங்கள்"
 
-#: src/window.py:1118
-msgid "Chapter"
-msgstr "பாடங்கள்"
+#: src/hdr_diagnostics.blp:56
+msgid "Render Target"
+msgstr ""
 
-#: src/window.py:1179 src/window.py:2084
-msgid "Play"
-msgstr "விளையாடு"
+#: src/hdr_diagnostics.blp:61
+#, fuzzy
+#| msgid "Restore Saved Session"
+msgid "Requested This Session"
+msgstr "சேமித்த அமர்வை மீட்டமை"
 
-#: src/window.py:1179
-msgid "Pause"
-msgstr "இடைநிறுத்தம்"
+#: src/hdr_diagnostics.blp:67
+msgid "Renderer Dependencies"
+msgstr ""
 
-#: src/window.py:1265
-msgid "Loop Playlist"
-msgstr "லூப் பிளேலிச்ட்"
+#: src/hdr_diagnostics.blp:73
+msgid "GPU Next Capability"
+msgstr ""
 
-#: src/window.py:2084
-msgid "Play or Add Subtitles"
-msgstr "விளையாடு அல்லது வசனங்களைச் சேர்"
+#: src/hdr_diagnostics.blp:79
+msgid "Dolby Vision Capability"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:86
+msgid "Output &amp; Color State"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:87
+msgid "Current GTK and OpenGL rendering surface status."
+msgstr ""
+
+#: src/hdr_diagnostics.blp:90
+msgid "HDR Status"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:95
+msgid "Auto HDR Gate"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:100
+msgid "Display HDR Supported"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:105
+msgid "Compositor Color Management"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:110
+msgid "Monitor HDR State"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:115
+#, fuzzy
+#| msgid "Graphics Offload"
+msgid "Graphics Offload (Direct Scanout)"
+msgstr "கிராபிக்ஸ் ஆஃப்லோடு"
+
+#: src/hdr_diagnostics.blp:120
+msgid "System HDR Limitation"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:125
+msgid "Gdk.ColorState"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:130
+msgid "FBO Format"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:136
+msgid "Video Signal (libmpv)"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:137
+msgid "Parameters detected from the playing video stream."
+msgstr ""
+
+#: src/hdr_diagnostics.blp:140
+msgid "Video Codec / Format"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:145
+msgid "Resolution &amp; Pixel Format"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:150 src/preferences.blp:112
+msgid "Hardware Acceleration"
+msgstr "வன்பொருள் முடுக்கம்"
+
+#: src/hdr_diagnostics.blp:155
+msgid "Dolby Vision Profile"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:160
+msgid "Dolby Vision RPU Warnings"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:166
+msgid "Color Primaries"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:171
+msgid "Transfer Characteristics (Gamma)"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:176
+msgid "Peak Luminance"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:181
+msgid "Target Tone Mapping"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:187
+msgid "Playback Performance &amp; Drops"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:188
+msgid ""
+"Source-rate estimates and cumulative counters; display presentation is not "
+"measured."
+msgstr ""
+
+#: src/hdr_diagnostics.blp:191
+msgid "Source Rate / Display Refresh Estimate"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:196
+msgid "Dropped Frames"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:201
+msgid "Delayed &amp; Mistimed Frames"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:206
+msgid "Published Textures (Not Presented Frames)"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:211
+msgid "A/V Sync Offset"
+msgstr ""
+
+#: src/hdr_diagnostics.blp:216
+msgid "Render Pipeline Status"
+msgstr ""
+
+#: src/hdr_menu.blp:14 src/hdr_menu.blp:31
+msgid "HDR & Video Output"
+msgstr ""
+
+#: src/hdr_menu.blp:44
+#, fuzzy
+#| msgid "Reset Hue"
+msgid "Reset HDR"
+msgstr "சாயலை மீட்டமைக்கவும்"
+
+#: src/hdr_menu.blp:52
+msgid "HDR Mode"
+msgstr ""
+
+#: src/hdr_menu.blp:75 src/hdr_menu.blp:121
+msgid "Auto"
+msgstr ""
+
+#: src/hdr_menu.blp:76
+msgid "Force HDR"
+msgstr ""
+
+#: src/hdr_menu.blp:77
+msgid "Force SDR"
+msgstr ""
+
+#: src/hdr_menu.blp:90
+#, fuzzy
+#| msgid "Reset Brightness"
+msgid "Reset HDR Peak Brightness"
+msgstr "பிரகாசத்தை மீட்டமைக்கவும்"
+
+#: src/hdr_menu.blp:98
+#, fuzzy
+#| msgid "Reset Brightness"
+msgid "HDR Peak Brightness"
+msgstr "பிரகாசத்தை மீட்டமைக்கவும்"
+
+#: src/hdr_menu.blp:147
+msgid "Current session: Not initialized"
+msgstr ""
+
+#: src/hdr_menu.blp:172
+msgid "Applies to HDR and SDR video. Restart CineHDR to apply."
+msgstr ""
+
+#: src/hdr_menu.blp:207
+#, fuzzy
+#| msgid "Video Options"
+msgid "Video Output Diagnostics…"
+msgstr "வீடியோ விருப்பங்கள்"
 
 #: src/options.blp:14
 msgid "Options"
@@ -679,6 +925,18 @@ msgstr "ஆடியோ தாமதத்தை மீட்டமைக்க�
 msgid "Playback Speed"
 msgstr "பின்னணி விரைவு"
 
+#: src/playlist.blp:22
+msgid "Add"
+msgstr "கூட்டு"
+
+#: src/playlist.blp:31 src/window.blp:106
+msgid "Add Folder"
+msgstr "கோப்புறையைச் சேர்"
+
+#: src/playlist.blp:36 src/window.blp:107
+msgid "Add URL"
+msgstr "கூட்டு முகவரி"
+
 #: src/playlist.blp:94
 msgid "No Results Found"
 msgstr "முடிவுகள் எதுவும் கிடைக்கவில்லை"
@@ -691,105 +949,121 @@ msgstr "பிளேலிச்ட்டில் சேர்"
 msgid "About Permissions"
 msgstr "அனுமதிகள் பற்றி"
 
-#: src/preferences.blp:81
+#: src/preferences.blp:80 src/window.blp:291
+msgid "Video"
+msgstr "ஒளிதோற்றம்"
+
+#: src/preferences.blp:84
+msgid ""
+"Default renderer for HDR and SDR video. Disable to use legacy OpenGL. "
+"Restart CineHDR to apply."
+msgstr ""
+
+#: src/preferences.blp:90
 msgid "Open New Window for New Files"
 msgstr "புதிய கோப்புகளுக்கான புதிய சாளரத்தைத் திறக்கவும்"
 
-#: src/preferences.blp:85
+#: src/preferences.blp:94
 msgid "Seek Bar Thumbnail"
 msgstr "முன்னேற்றப் பட்டை சிறுபடம்"
 
-#: src/preferences.blp:89
+#: src/preferences.blp:98
 msgid "Normalize Volume"
 msgstr "அளவை இயல்பாக்குங்கள்"
 
-#: src/preferences.blp:93
+#: src/preferences.blp:102
 msgid "Auto Window Resize"
 msgstr "தானியங்கி சாளர அளவு மாற்றம்"
 
-#: src/preferences.blp:94
+#: src/preferences.blp:103
 msgid "Adapt window size when changing videos"
 msgstr "வீடியோக்களை மாற்றும்போது சாளர அளவை அதற்கேற்ப மாற்றியமைக்கவும்"
 
-#: src/preferences.blp:98
+#: src/preferences.blp:107
 msgid "Graphics Offload"
 msgstr "கிராபிக்ஸ் ஆஃப்லோடு"
 
-#: src/preferences.blp:99
+#: src/preferences.blp:108
 msgid "Reduces resource usage; disable if you encounter playback issues"
 msgstr "வளப் பயன்பாட்டைக் குறைக்கிறது; பிளேபேக் சிக்கல்கள் ஏற்பட்டால் இதை முடக்கவும்"
 
-#: src/preferences.blp:103
-msgid "Hardware Acceleration"
-msgstr "வன்பொருள் முடுக்கம்"
-
-#: src/preferences.blp:104
+#: src/preferences.blp:113
 msgid "Use GPU for video decoding when available"
 msgstr "வீடியோ டிகோடிங்கிற்கு GPU கிடைக்கும்போது பயன்படுத்தவும்"
 
-#: src/preferences.blp:109
+#: src/preferences.blp:118
 msgid "Pick up where you left off after saving from the menu"
 msgstr "மெனுவிலிருந்து சேமித்த பிறகு நீங்கள் விட்ட இடத்தைத் தேர்ந்தெடுக்கவும்"
 
-#: src/preferences.blp:144
+#: src/preferences.blp:153
 msgid "Also save options like brightness, subtitle delay, etc."
 msgstr "ஒளி, வசன நேரந்தவறுகை போன்ற விருப்பங்களையும் சேமிக்கவும்."
 
-#: src/preferences.blp:180
+#: src/preferences.blp:189
 msgid "Subtitle Color"
 msgstr "வசனத்தின் நிறம்"
 
-#: src/preferences.blp:189 src/preferences.blp:247 src/preferences.blp:256
+#: src/preferences.blp:198 src/preferences.blp:252 src/preferences.blp:261
 msgid "Subtitle Background"
 msgstr "வசன பின்னணி"
 
-#: src/preferences.blp:199 src/preferences.blp:226
+#: src/preferences.blp:208 src/preferences.blp:231
 msgid "Reset"
 msgstr "மீட்டமை"
 
-#: src/preferences.blp:209
+#: src/preferences.blp:218
 msgid "Subtitle Font"
 msgstr "வசன எழுத்துரு"
 
-#: src/preferences.blp:272
+#: src/preferences.blp:277
 msgid "Primary Click"
 msgstr "முதன்மை சொடுக்கு"
 
-#: src/preferences.blp:277
+#: src/preferences.blp:282
 msgid "Focus/Play/Pause"
 msgstr "ஃபோகச்/விளையாடு/இடைநிறுத்தம்"
 
-#: src/preferences.blp:278 src/preferences.blp:290
+#: src/preferences.blp:283 src/preferences.blp:295
 msgid "Bypass"
 msgstr "தவிர்த்தல்"
 
-#: src/preferences.blp:284
+#: src/preferences.blp:289
 msgid "Secondary Click"
 msgstr "துணைச் சொடுக்கு"
 
-#: src/preferences.blp:289
+#: src/preferences.blp:294
 msgid "Context Menu"
 msgstr "சூழல் மெனு"
 
-#: src/preferences.blp:298
+#: src/preferences.blp:303
 msgid "Preferred Subtitle Languages"
 msgstr "விருப்பமான வசன மொழிகள்"
 
-#: src/preferences.blp:299 src/preferences.blp:304
+#: src/preferences.blp:304 src/preferences.blp:309
 msgid "Example: en,es,pt"
 msgstr "எடுத்துக்காட்டு: en,es,pt"
 
-#: src/preferences.blp:303
+#: src/preferences.blp:308
 msgid "Preferred Audio Languages"
 msgstr "விருப்பமான ஆடியோ மொழிகள்"
 
-#: src/preferences.blp:310
+#: src/preferences.blp:315
 msgid "Open Config Folder"
 msgstr "உள்ளமைவு கோப்புறையைத் திற"
 
 #: src/shortcuts-dialog.blp:8
 msgid "General"
 msgstr "பொது"
+
+#: src/shortcuts-dialog.blp:21 src/window.blp:100 src/window.blp:497
+#: src/window.blp:563
+msgid "Open Folder"
+msgstr "கோப்புறையைத் திறக்கவும்"
+
+#: src/shortcuts-dialog.blp:26 src/window.blp:101 src/window.blp:506
+#: src/window.blp:564
+msgid "Open URL"
+msgstr "URLஐத் திறக்கவும்"
 
 #: src/shortcuts-dialog.blp:31
 msgid "Add Files to Playlist"
@@ -835,6 +1109,18 @@ msgstr "அமர்வைச் சேமித்து மூடவும்"
 msgid "Quit"
 msgstr "வெளியேறு"
 
+#: src/window.blp:93
+msgid "Open"
+msgstr "திற"
+
+#: src/window.blp:111
+msgid "Add Subtitle Track"
+msgstr "சப்டைட்டில் டிராக்கைச் சேர்க்கவும்"
+
+#: src/window.blp:112
+msgid "Add Audio Track"
+msgstr "ஆடியோ டிராக்கைச் சேர்க்கவும்"
+
 #: src/window.blp:126
 msgid "Main Menu"
 msgstr "ப்ளே பட்டியல்"
@@ -851,37 +1137,70 @@ msgstr "சினி பற்றி"
 msgid "Clear Session and Stop"
 msgstr "அமர்வை அழித்து நிறுத்தவும்"
 
-#: src/window.blp:181 src/window.blp:555
+#: src/window.blp:181 src/window.blp:557
 msgid "Previous"
 msgstr "முந்தைய"
 
-#: src/window.blp:204 src/window.blp:556
+#: src/window.blp:204 src/window.blp:558
 msgid "Next"
 msgstr "அடுத்தது"
 
-#: src/window.blp:289
-msgid "Video"
-msgstr "ஒளிதோற்றம்"
-
-#: src/window.blp:304
+#: src/window.blp:306
 msgid "Chapters"
 msgstr "பாடங்கள்"
 
-#: src/window.blp:321
+#: src/window.blp:323
 msgid "Shuffle Playlist"
 msgstr "பிளேலிச்ட்டை கலக்கவும்"
 
-#: src/window.blp:404
+#: src/window.blp:406
 msgid "Toggle Elapsed/Remaining"
 msgstr "கடந்தது/மீதம் உள்ளதை நிலைமாற்று"
 
-#: src/window.blp:451
+#: src/window.blp:453
 msgid "Drag and drop files here"
 msgstr "கோப்புகளை இங்கே இழுத்து விடுங்கள்"
 
-#: src/window.blp:471
+#: src/window.blp:473
 msgid "Open…"
 msgstr "திற…"
+
+#~ msgid ""
+#~ "Cine combines a clean interface with a high-performance engine to deliver "
+#~ "a seamless viewing experience."
+#~ msgstr ""
+#~ "Cine ஒரு உயர் செயல்திறன் இயந்திரத்துடன் தூய்மையான இடைமுகத்தை ஒருங்கிணைத்து தடையற்ற "
+#~ "பார்வை அனுபவத்தை வழங்குகிறது."
+
+#~ msgid "None"
+#~ msgstr "எதுவுமில்லை"
+
+#~ msgid "Track"
+#~ msgstr "மின்தடம்"
+
+#~ msgid "Media"
+#~ msgstr "ஊடகம்"
+
+#~ msgid "Session Saved"
+#~ msgstr "அமர்வு சேமிக்கப்பட்டது"
+
+#~ msgid "URL"
+#~ msgstr "முகவரி"
+
+#~ msgid "Chapter"
+#~ msgstr "பாடங்கள்"
+
+#~ msgid "Play"
+#~ msgstr "விளையாடு"
+
+#~ msgid "Pause"
+#~ msgstr "இடைநிறுத்தம்"
+
+#~ msgid "Loop Playlist"
+#~ msgstr "லூப் பிளேலிச்ட்"
+
+#~ msgid "Play or Add Subtitles"
+#~ msgstr "விளையாடு அல்லது வசனங்களைச் சேர்"
 
 #~ msgid "GPU-Next Renderer (Requires Restart)"
 #~ msgstr "GPU-Next ரெண்டரர் (மறுதொடக்கம் தேவை)"
