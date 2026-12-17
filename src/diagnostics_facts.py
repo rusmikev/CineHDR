@@ -390,12 +390,6 @@ def _collect_renderer_section(gl_area: Any, mpv: Any) -> tuple[
         "Dolby Vision color validation": (
             "pending" if getattr(dovi_capability, "rpu_path_available", False) else "unavailable"
         ),
-        "Dolby Vision reference A/B": (
-            "rendered-pixel effect observed with software decode; "
-            "hardware and color validation pending"
-            if getattr(dovi_capability, "rpu_path_available", False)
-            else "unavailable"
-        ),
         "Render target format": target_format or "not-rendered",
         "Render target depth": target_depth or "not-rendered",
         "OpenGL device": runtime.get("gl_renderer") or "unknown",
