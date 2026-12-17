@@ -265,7 +265,7 @@ class DiagnosticsExporter:
             expected_active = (
                 ("opengl",)
                 if requested_session == "legacy"
-                else ("gpu-next", "opengl-next")
+                else ("gpu-next",)
             )
             if active_api not in expected_active:
                 failure_reasons.append(
