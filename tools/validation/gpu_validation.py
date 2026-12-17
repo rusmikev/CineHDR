@@ -75,15 +75,7 @@ def _accepted_libplacebo_versions(version: str) -> frozenset[str]:
     )
 
 
-PUBLICATION_MPV_VERSION = "mpv v0.41.0-dev-g97179bce7"
 PUBLICATION_OFFICIAL_MPV_REVISION = "g9880c3f7a"
-PUBLICATION_LEGACY_MPV_VERSION = "mpv v0.41.0-dirty"
-PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS = frozenset(
-    {
-        PUBLICATION_LEGACY_MPV_VERSION,
-        "mpv v0.41.0",
-    }
-)
 PUBLICATION_LIBPLACEBO_VERSION = "7.387.0"
 PUBLICATION_LIBPLACEBO_ACCEPTED_VERSIONS = _accepted_libplacebo_versions(
     PUBLICATION_LIBPLACEBO_VERSION
@@ -104,7 +96,7 @@ PUBLICATION_LIBMPV_BASENAMES = (
 )
 
 
-def _is_official_gpu_next_mpv_version(value: object) -> bool:
+def _is_official_mpv_version(value: object) -> bool:
     return (
         isinstance(value, str)
         and value.startswith("mpv v0.42.")
@@ -1321,7 +1313,7 @@ def evaluate_validation(
 ) -> tuple[str, tuple[str, ...]]:
     """Turn measured facts into a conservative PASS/WARN/FAIL summary."""
     warnings: list[str] = []
-    if active_api not in ("gpu-next", "opengl-next"):
+    if active_api != "gpu-next":
         return "FAIL", ("GPU Next was not the active renderer",)
     if session_status != "active":
         return "FAIL", (f"renderer session ended as {session_status}",)
@@ -1488,7 +1480,6 @@ def publication_runtime_errors(
     is_flatpak_context: bool | None = None,
     host_prefix: Path | None = None,
     flatpak_prefix: Path | None = None,
-    expected_api: str | None = None,
 ) -> tuple[str, ...]:
     """Return strict pinned-runtime identity failures for fixed-fixture modes.
 
@@ -1535,15 +1526,11 @@ def publication_runtime_errors(
             if resolved not in valid_host_paths:
                 errors.append("libmpv was not loaded from the pinned GPU Next prefix")
 
-    mpv_ver = runtime.get("mpv_version")
-    if expected_api == "opengl":
-        if (
-            mpv_ver not in PUBLICATION_LEGACY_MPV_ACCEPTED_VERSIONS
-            and not _is_official_gpu_next_mpv_version(mpv_ver)
-        ):
-            errors.append("mpv runtime identity was not the accepted v0.41.0 build")
-    elif mpv_ver != PUBLICATION_MPV_VERSION and not _is_official_gpu_next_mpv_version(mpv_ver):
-        errors.append("mpv runtime identity was not the accepted g9880c3f7a build")
+    if not _is_official_mpv_version(runtime.get("mpv_version")):
+        errors.append(
+            "mpv runtime identity was not the official "
+            f"{PUBLICATION_OFFICIAL_MPV_REVISION} build"
+        )
 
     if in_container:
         expected_placebo_version = PUBLICATION_LIBPLACEBO_VERSION
@@ -1620,10 +1607,7 @@ def publication_state_errors(
         if texture.get("display_is_wayland") is not True or texture.get("surface_is_wayland") is not True:
             errors.append("actual GDK display/surface was not Wayland")
     errors.extend(
-        publication_runtime_errors(
-            metrics.get("render_runtime"),
-            expected_api=expected_api,
-        )
+        publication_runtime_errors(metrics.get("render_runtime"))
     )
     return tuple(errors)
 
@@ -1666,10 +1650,7 @@ def evaluate_publication_validation(
     if str(final.get("hwdec", "")).lower() != "vaapi-copy":
         errors.append("active hardware decode was not vaapi-copy")
     errors.extend(
-        publication_runtime_errors(
-            final.get("render_runtime"),
-            expected_api=expected_api,
-        )
+        publication_runtime_errors(final.get("render_runtime"))
     )
     if pixel_oracle_result is not None:
         pixel_status, pixel_reasons = pixel_oracle_result
@@ -2600,7 +2581,7 @@ class GpuValidationSession:
             f"Render target: {getattr(self.video_area, 'render_target_format', 'unknown')} / {getattr(self.video_area, 'render_target_depth', 'unknown')}-bit",
             f"Published color state: {getattr(self.video_area, 'render_color_state', 'unknown')}",
             "GPU Next context creation: "
-            + ("PASS" if active_api in ("gpu-next", "opengl-next") else "FAIL"),
+            + ("PASS" if active_api == "gpu-next" else "FAIL"),
             "FBO complete/renderable: "
             + (
                 "PASS"

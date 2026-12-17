@@ -894,6 +894,38 @@ class DiagnosticsExportTests(unittest.TestCase):
         win.mpv.get_property.assert_not_called()
         win.mpv.__getitem__.assert_not_called()
 
+    def test_removed_fork_api_name_is_a_backend_fallback(self):
+        """The fork-only API name no longer counts as the active gpu-next renderer."""
+        from src.render_backend import MediaFrameEvidence
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            export_path = Path(tmp_dir) / "video_output_diagnostics.txt"
+            mock_container = {
+                "instance_id": "123",
+                "app_commit": "app_abc",
+                "runtime_commit": "rt_xyz",
+            }
+            exporter = DiagnosticsExporter(
+                export_path=export_path,
+                expected_app_commit="app_abc",
+                expected_runtime_commit="rt_xyz",
+            )
+            exporter.first_frame_confirmed = True
+            media_frame = MediaFrameEvidence("tok", 1920, 1080, 1.0)
+
+            for backend, expected in (("gpu-next", "CONFIRMED"), ("opengl-next", "INCOMPLETE")):
+                with self.subTest(active_backend=backend):
+                    exporter.export_completed = False
+                    window = self._create_mock_window(active_backend=backend)
+                    ok, _ = exporter.export_snapshot(
+                        window, media_frame=media_frame, flatpak_info=mock_container
+                    )
+                    self.assertTrue(ok)
+                    manifest = json.loads(export_path.with_suffix(".json").read_text(encoding="utf-8"))
+                    self.assertEqual(manifest["evidence_status"], expected)
+                    if expected == "INCOMPLETE":
+                        self.assertIn("backend_fallback", manifest["failure_reason"])
+
     def test_regression_evidence_status_rejections(self):
         """evidence_status is computed strictly after snapshot; opengl-cb, non-active session, GL_RGBA8, and missing video stream yield INCOMPLETE."""
         from src.render_backend import MediaFrameEvidence
