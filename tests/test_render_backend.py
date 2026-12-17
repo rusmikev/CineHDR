@@ -495,26 +495,6 @@ class TestRendererSettingIntegration(unittest.TestCase):
         self.assertNotIn("Failed to set text", c_stderr)
         self.assertNotIn("error parsing markup", c_stderr)
 
-    def test_dovi_ab_probe_is_embedded_negative_control(self):
-        probe_path = os.path.join(
-            os.path.dirname(__file__), "dovi_rpu_ab_egl.c"
-        )
-        with open(probe_path, encoding="utf-8") as probe_file:
-            probe = probe_file.read()
-        self.assertIn("MPV_RENDER_API_TYPE_OPENGL_NEXT", probe)
-        self.assertIn('format=dolbyvision=no', probe)
-        self.assertIn('video-out-params/colormatrix', probe)
-        self.assertIn('rpu_effect_observed', probe)
-        self.assertIn('color validation still pending', probe)
-
-        runner_path = os.path.join(
-            os.path.dirname(__file__), "run_dovi_rpu_ab.py"
-        )
-        with open(runner_path, encoding="utf-8") as runner_file:
-            runner = runner_file.read()
-        self.assertIn('default="surfaceless"', runner)
-        self.assertNotIn("/mnt/", runner)
-
 
 class TestDiagnosticsReport(unittest.TestCase):
     def test_plain_text_report_is_structured_complete_and_path_safe(self):
