@@ -45,8 +45,9 @@ player falls back to normal SDR playback with tone mapping, like upstream.
 - **Official `gpu-next` renderer by default.** Uses `libmpv` client API 2.7
   (`MPV_RENDER_PARAM_RENDERER="gpu-next"` with `libplacebo` and `libdovi`),
   with `legacy` (`"gpu"`) available in Settings and used automatically as a
-  startup fallback if `gpu-next` context creation fails. Hardware re-validation
-  for `gpu-next` and Dolby Vision Profile 5 on GNOME/AMD is pending.
+  startup fallback if `gpu-next` context creation fails. On GNOME/AMD both
+  renderers pass SDR playback and the HDR10 protocol trace, and `gpu-next`
+  passes the HDR10 visual check; other environments were tested with `legacy`.
 
 Everything else (interface, playlists, audio/subtitle controls, video
 adjustments, DVD/Blu-ray ISO support, MKV editions, Auto Window Resize, MPRIS,
@@ -69,9 +70,10 @@ against mpv on a test pattern.
 | KDE / NVIDIA | Plasma ≥ 6.7, KWin, NVIDIA (PRIME) | **PASS** (1080p with CUDA interop on RTX 3050; 4K60 drop-delta measurement in Plasma is incomplete) | **Partial** (HDR-to-SDR tone mapping confirmed by app diagnostics, no protocol trace) | N/A | N/A | N/A |
 
 `NOT_RUN` means not tested, not failing. Dates, builds and per-scenario detail
-are in [docs/TESTING.md](docs/TESTING.md). A Dolby Vision Profile 8 clip plays as
-its HDR10-compatible base layer (no RPU processing). These results do not
-establish photometric accuracy, frame-by-frame presentation, or behavior on
+are in [docs/TESTING.md](docs/TESTING.md). A Dolby Vision Profile 8 clip plays
+with RPU metadata applied on `gpu-next` (protocol trace and a visual comparison
+with mpv on GNOME/AMD) and as its HDR10-compatible base layer on `legacy`.
+These results do not establish photometric accuracy, frame-by-frame presentation, or behavior on
 other hardware.
 
 ### Known limitations
@@ -88,9 +90,10 @@ other hardware.
   `sRGB` transfer-function fallback in GTK alone is not enough: GTK also drops
   the luminance range of KWin's preferred HDR description, so HDR content is
   clipped to SDR. Native HDR on Plasma therefore needs further GTK changes.
-- **Dolby Vision:** Profile 8 plays its HDR10-compatible base layer without RPU
-  processing. Profile 5 currently falls back to SDR with a diagnostic reason in
-  both renderers until official `gpu-next` hardware validation completes.
+- **Dolby Vision:** Profile 8 RPU metadata is applied only on `gpu-next`;
+  `legacy` plays the HDR10-compatible base layer. RPU color accuracy has not
+  been measured. Profile 5 falls back to SDR with a diagnostic reason in both
+  renderers until a Profile 5 sample is validated on `gpu-next`.
 - **NVIDIA PRIME:** see the NVIDIA PRIME section under
   [Configuration reference](#configuration-reference) for the
   `gpu-hwdec-interop=cuda` workaround on RTX 3050.
