@@ -279,7 +279,7 @@ def _resolve_gpu_next_and_dovi_statuses(
     except Exception:
         requested_is_next = str(requested_value) in ("gpu-next", "auto")
 
-    is_active_next = active in ("gpu-next", "opengl-next")
+    is_active_next = active == "gpu-next"
     if is_active_next and session_status == "active":
         gpu_next_status = _("Available and active")
     elif is_active_next:

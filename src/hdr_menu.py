@@ -118,7 +118,7 @@ class HdrMenuButton(Gtk.MenuButton):
             )
             active_label = (
                 _("GPU Next")
-                if active_backend in ("gpu-next", "opengl-next")
+                if active_backend == "gpu-next"
                 else _("Standard Renderer")
                 if active_backend == "opengl"
                 else _("Not initialized")

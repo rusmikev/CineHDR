@@ -136,7 +136,6 @@ def format_renderer_ui_labels(
     active_label = {
         "opengl": _("Standard · OpenGL"),
         "gpu-next": _("GPU Next · Experimental"),
-        "opengl-next": _("GPU Next · Experimental"),
     }.get(active, _("Not initialized"))
     if session_status in ("initialization-failure", "runtime-failure", "lifecycle-failure"):
         active_label = _("{renderer} — stopped; restart required").format(renderer=active_label)
@@ -206,7 +205,7 @@ def format_dovi_profile_desc(
     """Format Dolby Vision profile/level and RPU processing status string."""
     profile = dovi.get("profile")
     level = dovi.get("level")
-    is_active_next = active in ("gpu-next", "opengl-next")
+    is_active_next = active == "gpu-next"
     if profile is None:
         if mapped_to_next:
             desc = _("Detected — RPU metadata mapped to GPU Next (profile unknown; validation pending)")
