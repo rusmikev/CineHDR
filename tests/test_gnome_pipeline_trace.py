@@ -180,7 +180,7 @@ class TestGnomePipelineTrace(unittest.TestCase):
                 session = copy.deepcopy(good)
                 session["diagnostics"][key] = value
                 self.assertEqual(runner.evaluate_session(session, hdr=hdr)["status"], "FAIL")
-            for key, value in (("render_target_format", "Unknown"), ("active_api", "opengl-next"),
+            for key, value in (("render_target_format", "Unknown"), ("active_api", "gpu-next"),
                                ("session_status", "startup-fallback"), ("startup_fallback_reason", "failed")):
                 session = copy.deepcopy(good)
                 session["diagnostics"]["summary"][key] = value

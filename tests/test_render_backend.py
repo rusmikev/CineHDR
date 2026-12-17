@@ -501,7 +501,7 @@ class TestDiagnosticsReport(unittest.TestCase):
         report = build_video_output_report(
             {
                 "Requested this session": "gpu-next",
-                "Active API": "opengl-next",
+                "Active API": "gpu-next",
                 "mpv configuration": "--enable-libplacebo\n--enable-libmpv",
                 "libmpv path": "/opt/cinehdr/lib/libmpv.so.2",
                 "Media Path": "/private/movie.mkv",
@@ -513,7 +513,7 @@ class TestDiagnosticsReport(unittest.TestCase):
         self.assertIn("[Output & Color State]", report)
         self.assertIn("[Video Signal]", report)
         self.assertIn("Requested this session: gpu-next", report)
-        self.assertIn("Active API: opengl-next", report)
+        self.assertIn("Active API: gpu-next", report)
         self.assertIn("mpv configuration: --enable-libplacebo --enable-libmpv", report)
         self.assertIn("libmpv path: /opt/cinehdr/lib/libmpv.so.2", report)
         self.assertIn("HDR Status: Active", report)
