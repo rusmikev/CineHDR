@@ -57,6 +57,7 @@ from src.diagnostics_report import (  # noqa: E402
     get_mpv_prop,
     read_flatpak_info,
 )
+from src.diagnostics_facts import _collect_renderer_section  # noqa: E402
 from src.render_backend import (  # noqa: E402
     ProcessRenderSelection,
     RenderBackend,
@@ -115,7 +116,6 @@ GOLDEN_HDR10_COLLECTED_REPORT = (
     "Dolby Vision capability: Unsupported by the active standard renderer\n"
     "Dolby Vision RPU path evidence: opengl-backend\n"
     "Dolby Vision color validation: unavailable\n"
-    "Dolby Vision reference A/B: unavailable\n"
     "Render target format: GL_RGBA16F\n"
     "Render target depth: 16\n"
     "OpenGL device: AMD Radeon RX 9060 XT\n"
@@ -193,14 +193,13 @@ GOLDEN_KDE_FALLBACK_REPORT = (
     "Active API: opengl\n"
     "Session status: startup-fallback\n"
     "Preference restart pending: False\n"
-    "Startup fallback reason: opengl-next rejected\n"
+    "Startup fallback reason: gpu-next rejected\n"
     "Renderer failure reason: none\n"
     "Lifecycle restart reason: none\n"
     "GPU Next capability: Unavailable in this session; standard renderer active\n"
     "Dolby Vision capability: Unsupported by the active standard renderer\n"
     "Dolby Vision RPU path evidence: unavailable\n"
     "Dolby Vision color validation: unavailable\n"
-    "Dolby Vision reference A/B: unavailable\n"
     "Render target format: GL_RGBA8\n"
     "Render target depth: 8\n"
     "OpenGL device: AMD Radeon Graphics\n"
@@ -468,6 +467,34 @@ class DiagnosticsReportCharacterizationTests(unittest.TestCase):
             "23.98 fps (filter estimate, not presentation) (container: 23.98 fps · display: 120.0 Hz)",
         )
 
+    def test_renderer_section_has_no_dovi_reference_ab_field(self):
+        """The retired reference A/B claim must not appear, with or without an RPU path."""
+        for rpu_path_available in (True, False):
+            with self.subTest(rpu_path_available=rpu_path_available):
+                gl_area = SimpleNamespace(
+                    render_backend_active="gpu-next",
+                    render_session_status="active",
+                    render_runtime={"gl_renderer": "AMD Radeon Graphics"},
+                )
+                capability = SimpleNamespace(
+                    rpu_path_available=rpu_path_available, reason="test-reason"
+                )
+                with patch("src.preferences.settings", SimpleNamespace(get_string=lambda _k: "gpu-next")), \
+                     patch("src.render_backend.dolby_vision_render_capability", return_value=capability):
+                    renderer, *_ = _collect_renderer_section(gl_area, _DictMpv({}))
+
+                self.assertEqual(renderer["Dolby Vision RPU path evidence"], "test-reason")
+                self.assertEqual(
+                    renderer["Dolby Vision color validation"],
+                    "pending" if rpu_path_available else "unavailable",
+                )
+                self.assertFalse(
+                    [key for key in renderer if "reference A/B" in key],
+                    "reference A/B field must not be reported",
+                )
+                report = build_video_output_report(renderer, {}, {})
+                self.assertNotIn("reference A/B", report)
+
     def test_collect_facts_and_format_kde_fallback_dovi_p8_byte_exact(self):
         fake_settings = SimpleNamespace(get_string=lambda _k: "legacy")
         selection = ProcessRenderSelection(
@@ -491,7 +518,7 @@ class DiagnosticsReportCharacterizationTests(unittest.TestCase):
             render_backend_requested=RenderBackend.GPU_NEXT,
             render_backend_source=RenderSelectionSource.SETTINGS,
             render_backend_active="opengl",
-            render_backend_fallback_reason="opengl-next rejected",
+            render_backend_fallback_reason="gpu-next rejected",
             _render_restart_required_reason=None,
             render_session_status="startup-fallback",
             render_failure_reason=None,

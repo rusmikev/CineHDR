@@ -97,7 +97,7 @@ class DiagnosticsExportTests(unittest.TestCase):
     def _create_mock_window(
         self,
         *,
-        active_backend="opengl-next",
+        active_backend="gpu-next",
         session_status="active",
         requested_backend="gpu-next",
         hwdec="vaapi-copy",
@@ -270,8 +270,8 @@ class DiagnosticsExportTests(unittest.TestCase):
         dialog_report = diag._copy_report()
 
         # Compare core facts across sections
-        self.assertIn("Active API: opengl-next", headless_report)
-        self.assertIn("Active API: opengl-next", dialog_report)
+        self.assertIn("Active API: gpu-next", headless_report)
+        self.assertIn("Active API: gpu-next", dialog_report)
         self.assertIn("Requested this session: gpu-next", headless_report)
         self.assertIn("Requested this session: gpu-next", dialog_report)
         self.assertIn("Render target format: GL_RGBA16F", headless_report)
@@ -609,7 +609,7 @@ class DiagnosticsExportTests(unittest.TestCase):
         mock_slot.resource.texture_id.value = 2
         mock_slot.fence = None
         widget.fbo_pool.acquire.return_value = mock_slot
-        widget.render_backend_active = "opengl-next"
+        widget.render_backend_active = "gpu-next"
         widget._fallback_slot = None
         widget.queue_draw = MagicMock()
 
@@ -795,7 +795,7 @@ class DiagnosticsExportTests(unittest.TestCase):
         mock_slot.resource.texture_id.value = 2
         mock_slot.fence = None
         widget.fbo_pool.acquire.return_value = mock_slot
-        widget.render_backend_active = "opengl-next"
+        widget.render_backend_active = "gpu-next"
         widget._fallback_slot = None
         widget.queue_draw = MagicMock()
 
@@ -1120,7 +1120,7 @@ class DiagnosticsExportTests(unittest.TestCase):
         mock_slot.resource.texture_id.value = 2
         mock_slot.fence = None
         widget.fbo_pool.acquire.return_value = mock_slot
-        widget.render_backend_active = "opengl-next"
+        widget.render_backend_active = "gpu-next"
         widget._fallback_slot = None
         widget.queue_draw = MagicMock()
         win._video_area = widget
@@ -1299,7 +1299,7 @@ class DiagnosticsExportTests(unittest.TestCase):
         mock_slot.resource.texture_id.value = 2
         mock_slot.fence = None
         widget.fbo_pool.acquire.return_value = mock_slot
-        widget.render_backend_active = "opengl-next"
+        widget.render_backend_active = "gpu-next"
         widget._fallback_slot = None
         widget.queue_draw = MagicMock()
 
@@ -1499,7 +1499,7 @@ class DiagnosticsExportTests(unittest.TestCase):
             mock_snapshot = DiagnosticSnapshot(
                 sample_time_utc="2026-09-25T12:00:00Z",
                 renderer={
-                    "Active API": "opengl-next",
+                    "Active API": "gpu-next",
                     "Session status": "active",
                     "Render target format": "GL_RGBA16F",
                     "Render target depth": 16,

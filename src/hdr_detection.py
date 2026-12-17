@@ -293,7 +293,7 @@ def is_hdr_content(params: dict) -> bool:
 # API without certified RPU reshaping, i.e. for which HDR pass-through must be refused:
 #
 #   * Profile 5 is single-layer IPT (IPTPQc2). Showing it correctly requires
-#     RPU reshaping, which libplacebo implements (mpv --vo=gpu-next / opengl-next).
+#     RPU reshaping, which libplacebo implements (mpv --vo=gpu-next).
 #     While CineHDR supports gpu-next with libplacebo, Profile 5 HDR tagging remains
 #     gated until Gate 3 (pixel/color validation) is formally certified to prevent
 #     unshaped IPT data from reaching the monitor as Rec.2100 PQ.

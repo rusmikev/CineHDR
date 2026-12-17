@@ -279,7 +279,7 @@ def _resolve_gpu_next_and_dovi_statuses(
     except Exception:
         requested_is_next = str(requested_value) in ("gpu-next", "auto")
 
-    is_active_next = active in ("gpu-next", "opengl-next")
+    is_active_next = active == "gpu-next"
     if is_active_next and session_status == "active":
         gpu_next_status = _("Available and active")
     elif is_active_next:
@@ -389,12 +389,6 @@ def _collect_renderer_section(gl_area: Any, mpv: Any) -> tuple[
         "Dolby Vision RPU path evidence": getattr(dovi_capability, "reason", "unavailable"),
         "Dolby Vision color validation": (
             "pending" if getattr(dovi_capability, "rpu_path_available", False) else "unavailable"
-        ),
-        "Dolby Vision reference A/B": (
-            "rendered-pixel effect observed with software decode; "
-            "hardware and color validation pending"
-            if getattr(dovi_capability, "rpu_path_available", False)
-            else "unavailable"
         ),
         "Render target format": target_format or "not-rendered",
         "Render target depth": target_depth or "not-rendered",
