@@ -79,7 +79,7 @@ TEST_CONFIGS = {
         "env": {},
         "expected_vendor": "intel",
         "expected_renderer_token": "iris",
-        "expected_api": "gpu",
+        "expected_api": "opengl",
         "requested_mode": "legacy",
     },
     "intel-gpu-next": {
@@ -102,7 +102,7 @@ TEST_CONFIGS = {
         },
         "expected_vendor": "nvidia",
         "expected_renderer_token": "rtx 3050",
-        "expected_api": "gpu",
+        "expected_api": "opengl",
         "requested_mode": "legacy",
     },
     "nvidia-gpu-next": {
