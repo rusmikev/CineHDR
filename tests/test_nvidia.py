@@ -31,11 +31,9 @@ REPORT_SCHEMA = "cinehdr-vendor-smoke-v2"
 PLAY_DURATION = 8
 SHUTDOWN_TIMEOUT = 3
 
-PINNED_LEGACY_MPV_TOKENS = (
-    "mpv=mpv v0.41.0-dirty ",
-    "mpv=mpv v0.41.0 ",
-)
-PINNED_GPU_NEXT_MPV_TOKEN = "mpv=mpv v0.41.0-dev-g97179bce7 "
+# Both renderers load the same official libmpv pinned in the Flatpak manifest
+# (mpv@9880c3f7a5); update together with build-aux/flatpak.
+PINNED_MPV_TOKEN = "mpv=mpv v0.42.0-282-g9880c3f7a "
 PINNED_FLATPAK_LIBPLACEBO_TOKENS = (
     "libplacebo=v7.387.0 ",
     "libplacebo=v7.387.0 (v7.387.0) ",
@@ -81,7 +79,7 @@ TEST_CONFIGS = {
         "env": {},
         "expected_vendor": "intel",
         "expected_renderer_token": "iris",
-        "expected_api": "opengl",
+        "expected_api": "gpu",
         "requested_mode": "legacy",
     },
     "intel-gpu-next": {
@@ -91,7 +89,7 @@ TEST_CONFIGS = {
         "env": {},
         "expected_vendor": "intel",
         "expected_renderer_token": "iris",
-        "expected_api": "opengl-next",
+        "expected_api": "gpu-next",
         "requested_mode": "gpu-next",
     },
     "nvidia-legacy": {
@@ -104,7 +102,7 @@ TEST_CONFIGS = {
         },
         "expected_vendor": "nvidia",
         "expected_renderer_token": "rtx 3050",
-        "expected_api": "opengl",
+        "expected_api": "gpu",
         "requested_mode": "legacy",
     },
     "nvidia-gpu-next": {
@@ -117,7 +115,7 @@ TEST_CONFIGS = {
         },
         "expected_vendor": "nvidia",
         "expected_renderer_token": "rtx 3050",
-        "expected_api": "opengl-next",
+        "expected_api": "gpu-next",
         "requested_mode": "gpu-next",
     },
 }
@@ -339,7 +337,7 @@ def parse_log_file(log_path: os.PathLike[str] | str) -> dict[str, object]:
     )
 
 
-def _runtime_matches(runtime_line: str | None, *, expected_api: str = "opengl-next") -> bool:
+def _runtime_matches(runtime_line: str | None) -> bool:
     if not runtime_line:
         return False
     lower = runtime_line.lower()
@@ -347,9 +345,7 @@ def _runtime_matches(runtime_line: str | None, *, expected_api: str = "opengl-ne
         return False
     if not any(token.lower() in lower for token in PINNED_FLATPAK_LIBPLACEBO_TOKENS):
         return False
-    if expected_api == "opengl":
-        return any(token.lower() in lower for token in PINNED_LEGACY_MPV_TOKENS)
-    return PINNED_GPU_NEXT_MPV_TOKEN.lower() in lower
+    return PINNED_MPV_TOKEN.lower() in lower
 
 
 def evaluate_result(
@@ -408,10 +404,7 @@ def evaluate_result(
         )
 
     runtime_line = result.get("runtime_line")
-    if not _runtime_matches(
-        runtime_line if isinstance(runtime_line, str) else None,
-        expected_api=expected_api,
-    ):
+    if not _runtime_matches(runtime_line if isinstance(runtime_line, str) else None):
         return fail(
             "RUNTIME_MISMATCH",
             "the exact pinned mpv/libplacebo/FFmpeg stack was not observed",

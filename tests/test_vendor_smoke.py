@@ -21,10 +21,8 @@ class VendorSmokeOracleTests(unittest.TestCase):
     def setUp(self):
         self.path_token = "a" * 64
 
-    def valid_lines(self, *, api="opengl", mode="legacy", vendor="Intel", renderer="Iris"):
-        mpv_version = (
-            "mpv v0.41.0-dirty" if api == "opengl" else "mpv v0.41.0-dev-g97179bce7"
-        )
+    def valid_lines(self, *, api="gpu", mode="legacy", vendor="Intel", renderer="Iris"):
+        mpv_version = "mpv v0.42.0-282-g9880c3f7a"
         return [
             f"INFO libmpv render backend requested={mode} active={api} fallback_reason=none",
             "INFO Render runtime libmpv=/app/lib/libmpv.so.2 "
@@ -83,7 +81,7 @@ class VendorSmokeOracleTests(unittest.TestCase):
     def test_backend_fallback_or_wrong_api_fails(self):
         lines = self.valid_lines()
         lines[0] = (
-            "INFO libmpv render backend requested=gpu-next active=opengl "
+            "INFO libmpv render backend requested=gpu-next active=gpu "
             "fallback_reason=unpatched"
         )
         result = self.evaluated(lines)
@@ -101,8 +99,8 @@ class VendorSmokeOracleTests(unittest.TestCase):
         self.assertEqual(self.evaluated(old_placebo)["status"], "RUNTIME_MISMATCH")
 
         wrong_mpv = [
-            line.replace("mpv=mpv v0.41.0-dirty", "mpv=mpv v0.41.0-dev-g97179bce7")
-            for line in self.valid_lines(api="opengl", mode="legacy")
+            line.replace("mpv=mpv v0.42.0-282-g9880c3f7a", "mpv=mpv v0.41.0-dirty")
+            for line in self.valid_lines(api="gpu", mode="legacy")
         ]
         self.assertEqual(self.evaluated(wrong_mpv)["status"], "RUNTIME_MISMATCH")
 
