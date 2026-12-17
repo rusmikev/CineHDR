@@ -5019,5 +5019,101 @@ assert mpv_prop(p, "path") is None
         self.assertEqual(proc.returncode, 0, f"Subprocess failed:\n{proc.stderr}")
 
 
+class TestGbmDmabufAllocatorAndResource(unittest.TestCase):
+    """Tests for explicit-modifier GBM DMA-BUF FBO allocation and RAII cleanup."""
+
+    def test_dmabuf_allocate_reuse_fallback_and_pool_release(self):
+        from src import gl_renderer
+        from src.gl_bindings import (
+            DRM_FORMAT_ABGR16161616F,
+            DRM_FORMAT_MOD_LINEAR,
+            GL_FRAMEBUFFER_COMPLETE,
+        )
+        from src.gl_renderer import GbmDmabufAllocator, GLFramebufferPool
+
+        r_fd, w_fd = os.pipe()
+        os.close(w_fd)
+        events = []
+
+        class FakeBindings:
+            gbm_create_device = staticmethod(lambda fd: 0xAAA1)
+            gbm_device_destroy = staticmethod(lambda dev: events.append(("gbm_dev_destroy", dev)))
+            gbm_bo_create_with_modifiers = MagicMock(side_effect=[0xBBB1, None])
+            gbm_bo_get_plane_count = staticmethod(lambda bo: 1)
+            gbm_bo_get_modifier = staticmethod(lambda bo: DRM_FORMAT_MOD_LINEAR)
+            gbm_bo_get_fd_for_plane = staticmethod(lambda bo, p: r_fd)
+            gbm_bo_get_stride_for_plane = staticmethod(lambda bo, p: 15360)
+            gbm_bo_get_offset = staticmethod(lambda bo, p: 0)
+            gbm_bo_destroy = staticmethod(lambda bo: events.append(("gbm_bo_destroy", bo)))
+            eglCreateImageKHR = staticmethod(lambda dpy, ctx, tgt, buf, attrs: 0xCCC1)
+            eglDestroyImageKHR = staticmethod(lambda dpy, img: events.append(("egl_destroy", dpy, img)))
+            glEGLImageTargetTexture2DOES = staticmethod(lambda tgt, img: None)
+            dmabuf_export_available = staticmethod(lambda: True)
+
+        def fake_gen(n, ptr):
+            ctypes.cast(ptr, ctypes.POINTER(ctypes.c_uint))[0] = 77
+
+        import ctypes
+
+        with patch.object(gl_renderer, "gl_bindings", FakeBindings), \
+             patch("src.gl_renderer.glGenTextures", side_effect=fake_gen), \
+             patch("src.gl_renderer.glGenFramebuffers", side_effect=fake_gen), \
+             patch("src.gl_renderer.glBindTexture"), \
+             patch("src.gl_renderer.glTexParameteri"), \
+             patch("src.gl_renderer.glBindFramebuffer"), \
+             patch("src.gl_renderer.glFramebufferTexture2D"), \
+             patch("src.gl_renderer.glTexImage2D") as mock_tex2d, \
+             patch("src.gl_renderer.glCheckFramebufferStatus", return_value=GL_FRAMEBUFFER_COMPLETE), \
+             patch("src.gl_renderer.glDeleteFramebuffers") as mock_del_fbo, \
+             patch("src.gl_renderer.glDeleteTextures") as mock_del_tex, \
+             patch("src.gl_renderer.os.open", return_value=99), \
+             patch("src.gl_renderer.os.close", wraps=os.close) as mock_close:
+            alloc = GbmDmabufAllocator.open(
+                "/dev/dri/renderD128",
+                0xDDD1,
+                {DRM_FORMAT_ABGR16161616F: (DRM_FORMAT_MOD_LINEAR,)},
+            )
+            self.assertIsNotNone(alloc)
+            pool = GLFramebufferPool(size=1)
+            pool.dmabuf_allocator = alloc
+
+            # First acquire allocates DMA-BUF FBO without calling glTexImage2D
+            slot = pool.acquire(1920, 1080, is_float=True, use_dmabuf=True)
+            self.assertIsNotNone(slot)
+            self.assertIsNotNone(slot.resource.dmabuf)
+            self.assertEqual(slot.resource.dmabuf.fourcc, DRM_FORMAT_ABGR16161616F)
+            self.assertEqual(slot.resource.dmabuf.modifier, DRM_FORMAT_MOD_LINEAR)
+            self.assertEqual(slot.resource.dmabuf.fds, (r_fd,))
+            mock_tex2d.assert_not_called()
+
+            # Same geometry/format reuses existing BO without reallocating
+            pool.release_buffer(slot)
+            slot2 = pool.acquire(1920, 1080, is_float=True, use_dmabuf=True)
+            self.assertIs(slot2, slot)
+            self.assertEqual(FakeBindings.gbm_bo_create_with_modifiers.call_count, 1)
+
+            # Resize when GBM fails falls back gracefully to glTexImage2D
+            pool.release_buffer(slot)
+            slot3 = pool.acquire(1536, 1656, is_float=True, use_dmabuf=True)
+            self.assertIsNotNone(slot3)
+            self.assertIsNone(slot3.resource.dmabuf)
+            mock_tex2d.assert_called_once()
+
+            pool.release_all()
+            self.assertIsNone(pool.dmabuf_allocator)
+            self.assertTrue(mock_del_fbo.called)
+            self.assertTrue(mock_del_tex.called)
+            self.assertIn(("egl_destroy", 0xDDD1, 0xCCC1), events)
+            self.assertIn(("gbm_bo_destroy", 0xBBB1), events)
+            self.assertIn(("gbm_dev_destroy", 0xAAA1), events)
+            # Slot cleanup must happen before gbm_device_destroy
+            self.assertLess(
+                events.index(("gbm_bo_destroy", 0xBBB1)),
+                events.index(("gbm_dev_destroy", 0xAAA1)),
+            )
+            mock_close.assert_any_call(r_fd)
+            mock_close.assert_any_call(99)
+
+
 if __name__ == "__main__":
     unittest.main()

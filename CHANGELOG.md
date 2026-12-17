@@ -5,6 +5,12 @@ Release notes for CineHDR. Entries are taken from the AppStream metadata in
 for what Flatpak and software centers display. Version `X.Y.Z.N` means upstream
 Cine `X.Y.Z` plus CineHDR revision `N`.
 
+## 1.9.3.1 (2026-12-16)
+
+- Fixed horizontal stripe corruption on tiled, maximized, and fullscreen windows when Graphics Offload is enabled on hybrid-GPU systems (e.g., discrete AMD GPU via `DRI_PRIME` with compositor on integrated GPU) by exporting FBOs via explicit-modifier GBM DMA-BUF (`Gdk.DmabufTextureBuilder`) instead of implicit `DRM_FORMAT_MOD_INVALID` GL textures.
+- Supported explicit tiled DMA-BUF modifiers on same-GPU / integrated-GPU rendering (`DRI_PRIME=0`) with linear modifier enforcement on cross-GPU `DRI_PRIME` and a fail-closed fallback if explicit DMA-BUF export is unavailable.
+- Updated HDR Diagnostics Copy Report to display explicit-modifier DMA-BUF subsurface status when active.
+
 ## 1.9.3.0 (2026-12-16)
 
 - Merged upstream Cine `v1.9.3` (`c64f7bfe`: Auto Window Resize with animated transitions and crop/aspect tracking, Clear Session and Stop, MKV Editions, DVD/Blu-ray ISO playback and mime types, ISO 639-2 track language fallback, URI launch fix, and updated translations).

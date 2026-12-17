@@ -470,6 +470,9 @@ def _format_graphics_offload_state(win: Any) -> str:
     if (offload_disabled is not None and enabled == offload_disabled) or str(enabled).endswith("DISABLED"):
         return _("Disabled — output goes through GTK compositing")
     if (offload_enabled is not None and enabled == offload_enabled) or str(enabled).endswith("ENABLED"):
+        gl_area = getattr(win, "_video_area", None) if win else None
+        if getattr(gl_area, "_dmabuf_active", False) is True:
+            return _("Enabled (explicit-modifier DMA-BUF subsurface)")
         return _("Enabled (subsurface / direct scanout possible)")
     return _("Unknown")
 

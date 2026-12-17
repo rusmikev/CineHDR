@@ -70,6 +70,15 @@
   </requires>
 
   <releases>
+    <release version="1.9.3.1" date="2026-12-16">
+      <description translate="no">
+        <ul>
+          <li>Fixed horizontal stripe corruption on tiled, maximized, and fullscreen windows when Graphics Offload is enabled on hybrid-GPU systems (e.g., discrete AMD GPU via DRI_PRIME with compositor on integrated GPU) by exporting FBOs via explicit-modifier GBM DMA-BUF (Gdk.DmabufTextureBuilder) instead of implicit DRM_FORMAT_MOD_INVALID GL textures</li>
+          <li>Supported explicit tiled DMA-BUF modifiers on same-GPU / integrated-GPU rendering (DRI_PRIME=0) with linear modifier enforcement on cross-GPU DRI_PRIME and a fail-closed fallback if explicit DMA-BUF export is unavailable</li>
+          <li>Updated HDR Diagnostics Copy Report to display explicit-modifier DMA-BUF subsurface status when active</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.9.3.0" date="2026-12-16">
       <description translate="no">
         <ul>

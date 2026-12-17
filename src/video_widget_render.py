@@ -32,6 +32,48 @@ from .gl_bindings import (
 )
 
 
+def build_dmabuf_texture(
+    widget: Any,
+    slot: Any,
+    scaled_w: int,
+    scaled_h: int,
+    cs_obj: Optional[Any],
+    on_texture_release: Any,
+    gdk_mod: Any,
+) -> tuple[Any, Optional[Any]]:
+    """Build a Gdk.Texture from a GBM DMA-BUF FBO slot via Gdk.DmabufTextureBuilder."""
+    dmabuf = slot.resource.dmabuf
+    builder = gdk_mod.DmabufTextureBuilder()
+    builder.set_display(widget.get_display())
+    builder.set_width(scaled_w)
+    builder.set_height(scaled_h)
+    builder.set_fourcc(dmabuf.fourcc)
+    builder.set_modifier(dmabuf.modifier)
+    builder.set_n_planes(len(dmabuf.fds))
+    for plane, (fd, stride, offset) in enumerate(
+        zip(dmabuf.fds, dmabuf.strides, dmabuf.offsets)
+    ):
+        builder.set_fd(plane, fd)
+        builder.set_stride(plane, stride)
+        builder.set_offset(plane, offset)
+    builder.set_premultiplied(True)
+
+    if cs_obj is not None:
+        builder.set_color_state(cs_obj)
+
+    published_fallback: Optional[Any] = None
+    try:
+        texture = builder.build(destroy=on_texture_release, data=id(slot))
+    except (TypeError, ValueError):
+        logging.warning(
+            "Gdk.DmabufTextureBuilder.build with destroy-notify not supported. "
+            "Using fallback release mechanism."
+        )
+        texture = builder.build()
+        published_fallback = slot
+    return texture, published_fallback
+
+
 def is_publication_blocked(controller: Any) -> bool:
     """Return True while the HDR controller is transitioning or suppressed."""
     return bool(
