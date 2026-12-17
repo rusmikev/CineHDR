@@ -20,7 +20,6 @@ __pycache__/
 /benchmark_report.json
 /benchmark_report.md
 /tests/clips/
-/tests/pixel_validator
 /.local/
 /.worktrees/
 /tmp/

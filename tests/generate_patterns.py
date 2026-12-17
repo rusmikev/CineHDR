@@ -86,7 +86,7 @@ L4_HLG_REFERENCE_WHITE_10BIT: int = HLG_REFERENCE_WHITE_10BIT
 # In the legacy 1s 8-patch fixture (fixture_spec("hlg")), the patch named "reference_white"
 # was assigned 0.75 relative scene light (L = 0.75), which encodes to ~0.9471 signal level
 # (10-bit code 969) via linear_to_hlg(0.75). This historical value must not be silently
-# changed without documenting provenance, as unit test oracles (test_pixel_pipeline.py)
+# changed without documenting provenance, as unit test oracles (test_generate_patterns.py)
 # freeze expected_10bit["reference_white"] at 969.
 HLG_HISTORICAL_1S_SCENE_LIGHT: float = 0.75
 HLG_HISTORICAL_1S_10BIT_CODE: int = 969
