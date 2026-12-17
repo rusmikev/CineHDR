@@ -27,7 +27,7 @@
 
 ## Последствия
 
-- **Сохранение в составе инструментов (D7)**: По ADR-0008 пиксельный оракул FBO с отрицательными контролями и точки подключения измерений сохранены для защиты от регрессий (дефект старых HDR-пикселей на паузе). В настоящий момент `PausedTransitionPixelOracle` находится в `src/gpu_validation.py`, а его перенос в `tools/validation/` запланирован по C4a.
-- **Статус числовых порогов FBO (исторически ADR-0005)**: Сохранённые в `tests/run_pixel_pipeline.py` числовые пороги (`THRESHOLD_BLACK_MAX`, `THRESHOLD_REF_WHITE_DELTA_MAX`, `THRESHOLD_NEUTRAL_AXIS_MAX_DELTA`, `THRESHOLD_MAX_ABSOLUTE_DELTA`) относятся исключительно к историческому offscreen-инструменту EGL, не являются сертификацией точности цветопередачи и не входят в release gates 1.0 (исторический документ: `git show 0d3d57a:docs/adr/0005-gate2-thresholds.md`).
+- **Сохранение в составе инструментов (D7)**: По ADR-0008 пиксельный оракул FBO с отрицательными контролями и точки подключения измерений сохранены для защиты от регрессий (дефект старых HDR-пикселей на паузе). `PausedTransitionPixelOracle` находится в `tools/validation/gpu_validation.py` (перенесён по C4).
+- **Офлайн-стенд EGL удалён (C17d, 2026-12-17)**: `tests/pixel_validator_egl.c`, `tests/run_pixel_pipeline.py` (с числовыми порогами исторического ADR-0005) и `tools/validation/run_gate2_extended_matrix.py` требовали `MPV_RENDER_API_TYPE_OPENGL_NEXT` из форка `lhc70000/mpv` и после перехода на официальный `libmpv` (B5) не собираются. Последняя версия: `git show 1f6199a:tests/run_pixel_pipeline.py`. Оракул FBO в живом процессе (`tools/validation/gpu_validation.py`) остаётся.
 - **Разделение слоёв**: Возможные расхождения между `legacy` и `gpu-next` (тон-маппинг, дизеринг) документируются как дельты, но не блокируют стабильный тракт.
 - **Откат**: Отключение оракула или удаление тестового раннера не влияет на основной код плеера CineHDR; точки подключения в продукте по умолчанию пассивны (`None`).

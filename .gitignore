@@ -16,14 +16,7 @@ __pycache__/
 !build-aux/patches/**
 *.html
 /validation-reports/
-/test_report.json
-/benchmark_report.json
-/benchmark_report.md
 /tests/clips/
-/tests/pixel_validator
 /.local/
 /.worktrees/
 /tmp/
-/ANTIGRAVITY_HANDOVER.md
-/AUDIT_TASKS.md
-/PROJECT_RULES.md

@@ -94,13 +94,12 @@ test('flatpak_manifest_tests', python3,
   ]
 )
 
-# ADR-0004's EGL probe is explicit; this static/unit suite must not require a
-# driver, a sibling mpv build, generated media, or a display server.
-test('pixel_pipeline_tests', python3,
-  # CPU-heavy pixel calculations exceed 30 seconds in ARM64/QEMU CI.
+# Pattern generator math and ffmpeg command contracts; no driver, generated
+# media, or display server required.
+test('generate_patterns_tests', python3,
   timeout: 120,
   args: [
-    meson.project_source_root() / 'tools/validation/test_pixel_pipeline.py'
+    meson.project_source_root() / 'tests/test_generate_patterns.py'
   ],
   env: [
     'PYTHONPATH=' + meson.project_source_root()

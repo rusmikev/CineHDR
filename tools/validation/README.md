@@ -24,7 +24,7 @@
 | `run_gnome_full_trace_validation.sh` / `.py` + `gnome_trace_observer.py` | L3 / L3p | Нативный `run_dev.py` (GNOME, `legacy`, `auto`): подтверждённый медиа-кадр + Copy Report (`GL_RGBA16F`/PQ для HDR, `GL_RGBA8`/sRGB для SDR) + `composite_window` L3p PASS для HDR + штатное закрытие (exit 0). | Flatpak-манифест, физический HDR (L4), переходы режимов, утечки FBO. | `tests/test_gnome_pipeline_trace.py` |
 | `run_playlist_smoke.py` | L3 | В установленном Flatpak (`legacy`, `Auto`, изолированные XDG и memory GSettings) плейлист `HDR → SDR → HDR` (~55 с) снимает 6 канонических Copy Report и штатно закрывается (exit 0). | Первый кадр перехода, L3p, L4, точную частоту показа кадров. | — (ручной/аппаратный smoke P1.5) |
 | `run_gpu_validation.sh` | L3 | Обёртка запуска `gpu_validation.py` в действующих после C4 режимах `publication` (по умолчанию) и `gradient`. | L3p, L4. | `tests/test_gpu_validation.py` |
-| `run_gate2_extended_matrix.py` + `test_pixel_pipeline.py` | Offscreen EGL | Вспомогательные проверки генератора паттернов `generate_patterns.py`, контрактов EGL-пробника и снимков W3/W4/W5 (исторический offscreen Gate 2 для `gpu-next`; не входят в release gates 1.0). | Живой GTK/Wayland-вывод продукта. | `tools/validation/test_pixel_pipeline.py` |
+| `tests/generate_patterns.py` | — (входные данные) | Детерминированные паттерны HDR10/HLG/SDR/WCG-SDR и L4 с подписанными патчами для L3/L4-прогонов и `run_playlist_smoke.py`; математика PQ/HLG/sRGB и команды ffmpeg проверены. | Что паттерн отрисован или показан правильно. | `tests/test_generate_patterns.py` |
 
 ---
 
@@ -50,8 +50,8 @@ python3 -m unittest tests.test_gpu_validation tools.validation.test_wayland_publ
 # Автоэкспорт диагностики первого кадра
 python3 -m unittest tests.test_diagnostics_export -v
 
-# Offscreen-тесты генератора паттернов и EGL-контрактов
-python3 -m unittest tools.validation.test_pixel_pipeline -v
+# Тесты генератора паттернов
+python3 -m unittest tests.test_generate_patterns -v
 ```
 
 ---
@@ -288,14 +288,6 @@ python3 tools/validation/run_playlist_smoke.py
 В `src/main.py` CLI-флаг `--export-diagnostics` отсутствует; автоэкспорт включается только переменными окружения (в сборке с `-Dvalidation=true`):
 - `CINEHDR_DIAGNOSTICS_EXPORT_DIR=/path/to/dir` или `CINEHDR_DIAGNOSTICS_EXPORT_PATH=/path/to/video_output_diagnostics.txt` (рядом создаётся `.json`);
 - опционально: `CINEHDR_EXPECTED_FLATPAK_INSTANCE`, `CINEHDR_EXPECTED_APP_COMMIT`, `CINEHDR_EXPECTED_RUNTIME_COMMIT`, `CINEHDR_DIAGNOSTICS_SESSION_ID`.
-
-### 5.8. Offscreen Gate 2 (`run_gate2_extended_matrix.py`, вне release gates 1.0)
-
-```bash
-python3 tools/validation/run_gate2_extended_matrix.py --help
-python3 tools/validation/run_gate2_extended_matrix.py --only-w4 --software-only
-python3 tools/validation/run_gate2_extended_matrix.py --mpv-source <path> --mpv-prefix <path>
-```
 
 ---
 
