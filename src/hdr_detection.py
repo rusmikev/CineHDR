@@ -81,17 +81,6 @@ def get_monitor_hdr_state(
         return None
 
 
-def refresh_monitor_hdr_state() -> Optional[bool]:
-    """Force a refresh of the Wayland monitor HDR states cache."""
-    try:
-        states = wayland_output_hdr.refresh_output_hdr_states()
-        if states is None:
-            return None
-        return any(info.hdr for info in states.values())
-    except Exception:
-        return None
-
-
 def async_refresh_monitor_hdr_state(
     on_complete: Optional[Any] = None, timeout_sec: float = 2.0
 ) -> Optional[Any]:
