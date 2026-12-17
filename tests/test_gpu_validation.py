@@ -73,10 +73,8 @@ from src.validation.gpu_validation import (
     PUBLICATION_FIXTURE_PROFILE,
     PUBLICATION_FIXTURE_REVISION,
     PUBLICATION_HDR_SHA256,
-    PUBLICATION_LEGACY_MPV_VERSION,
     PUBLICATION_LIBMPV_PREFIX_SUFFIX,
     PUBLICATION_LIBPLACEBO_ACCEPTED_VERSIONS,
-    PUBLICATION_MPV_VERSION,
     PUBLICATION_SDR_SHA256,
     FLATPAK_LIBMPV_DIR,
     HOST_LIBMPV_DIR,
@@ -112,6 +110,12 @@ from src.hdr_controller import is_tone_mapping_active
 
 
 ROOT = Path(__file__).resolve().parents[1]
+OFFICIAL_MPV_VERSION = "mpv v0.42.0-282-g9880c3f7a"
+FORK_MPV_VERSIONS = (
+    "mpv v0.41.0-dirty",
+    "mpv v0.41.0-dev-g97179bce7",
+    "mpv v0.41.0",
+)
 
 
 def publication_environment(**overrides):
@@ -127,18 +131,14 @@ def publication_environment(**overrides):
     return environment
 
 
-def pinned_publication_runtime(*, is_flatpak: bool | None = None, expected_api: str = "opengl-next"):
+def pinned_publication_runtime(*, is_flatpak: bool | None = None):
     in_container = (
         is_flatpak if is_flatpak is not None else is_verified_flatpak_container()
     )
     base = FLATPAK_LIBMPV_DIR if in_container else HOST_LIBMPV_DIR
     return {
         "libmpv_path": str((base / "libmpv.so.2.5.0").resolve()),
-        "mpv_version": (
-            PUBLICATION_LEGACY_MPV_VERSION
-            if expected_api == "opengl"
-            else PUBLICATION_MPV_VERSION
-        ),
+        "mpv_version": OFFICIAL_MPV_VERSION,
         "libplacebo_version": "v7.387.0" if in_container else "v7.360.1",
         "ffmpeg_version": PUBLICATION_FFMPEG_VERSION,
     }
@@ -159,7 +159,7 @@ def publication_metrics(signal: str, *, api: str = "gpu-next"):
         "gl_errors": 0,
         "fbo_failures": 0,
         "render_context_generation": 4,
-        "render_runtime": pinned_publication_runtime(expected_api=api),
+        "render_runtime": pinned_publication_runtime(),
         "publication_texture": {
             "available": True,
             "texture_is_gl_texture": True,
@@ -293,7 +293,7 @@ class ValidationPlanTests(unittest.TestCase):
 class ValidationResultTests(unittest.TestCase):
     def test_pass_requires_active_gpu_next_and_clean_measurements(self):
         result, warnings = evaluate_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
             hwdec="vaapi-copy",
             step_statuses=("PASS",) * 10,
@@ -311,7 +311,7 @@ class ValidationResultTests(unittest.TestCase):
 
     def test_missing_hardware_decode_is_a_warning_not_a_false_pass(self):
         result, warnings = evaluate_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
             hwdec="no",
             step_statuses=("PASS",),
@@ -329,7 +329,7 @@ class ValidationResultTests(unittest.TestCase):
 
     def test_decoder_and_video_output_drops_are_not_combined(self):
         result, warnings = evaluate_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
             hwdec="vaapi-copy",
             step_statuses=("PASS",),
@@ -367,7 +367,7 @@ class ValidationResultTests(unittest.TestCase):
 
     def test_unavailable_vram_measurement_prevents_a_clean_pass(self):
         result, warnings = evaluate_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
             hwdec="vaapi-copy",
             step_statuses=("PASS",),
@@ -385,7 +385,7 @@ class ValidationResultTests(unittest.TestCase):
 
     def test_observed_gl_error_is_a_failure(self):
         result, warnings = evaluate_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
             hwdec="vaapi-copy",
             step_statuses=("PASS",),
@@ -606,8 +606,8 @@ class PublicationEvidenceTests(unittest.TestCase):
         self.assertEqual(ev_clamp["expected_height"], 700)
 
     def test_publication_libplacebo_version_strict_formats(self):
-        def make_runtime(placebo_val, *, is_flatpak: bool = True, expected_api: str = "opengl-next"):
-            rt = dict(pinned_publication_runtime(is_flatpak=is_flatpak, expected_api=expected_api))
+        def make_runtime(placebo_val, *, is_flatpak: bool = True):
+            rt = dict(pinned_publication_runtime(is_flatpak=is_flatpak))
             rt["libplacebo_version"] = placebo_val
             return rt
 
@@ -622,9 +622,8 @@ class PublicationEvidenceTests(unittest.TestCase):
 
         # Verify exact container runtime strings observed in built product Flatpak
         errs_product = publication_runtime_errors(
-            make_runtime("v7.387.0 (v7.387.0)", is_flatpak=True, expected_api="opengl"),
+            make_runtime("v7.387.0 (v7.387.0)", is_flatpak=True),
             is_flatpak_context=True,
-            expected_api="opengl",
         )
         self.assertEqual(errs_product, ())
 
@@ -691,16 +690,101 @@ class PublicationEvidenceTests(unittest.TestCase):
                     f"Expected rejection of invalid host libplacebo version format: {rejected!r}",
                 )
 
-        # Legacy product opengl rejects dev-g97179bce7 mpv build
-        errs_wrong_mpv = publication_runtime_errors(
-            make_runtime("v7.387.0 (v7.387.0)", is_flatpak=True, expected_api="opengl-next"),
-            is_flatpak_context=True,
-            expected_api="opengl",
+    def test_publication_runtime_accepts_only_official_mpv_identity(self):
+        runtime = pinned_publication_runtime(is_flatpak=True)
+        self.assertEqual(publication_runtime_errors(runtime, is_flatpak_context=True), ())
+
+        rejected = (
+            *FORK_MPV_VERSIONS,
+            "mpv v0.42.0",  # right series, no pinned revision
+            "mpv v0.43.0-282-g9880c3f7a",  # pinned revision, wrong series
+            "v0.42.0-282-g9880c3f7a",  # missing "mpv " prefix
+            "",
+            None,
+            42,
         )
-        self.assertTrue(
-            any("mpv runtime identity was not the accepted v0.41.0 build" in e for e in errs_wrong_mpv),
-            errs_wrong_mpv,
+        for version in rejected:
+            with self.subTest(mpv_version=version):
+                bad = dict(runtime, mpv_version=version)
+                errors = publication_runtime_errors(bad, is_flatpak_context=True)
+                self.assertEqual(
+                    errors,
+                    ("mpv runtime identity was not the official g9880c3f7a build",),
+                )
+
+    def test_publication_state_rejects_fork_mpv_for_each_api(self):
+        for api in ("opengl", "gpu-next"):
+            for version in FORK_MPV_VERSIONS:
+                with self.subTest(api=api, mpv_version=version):
+                    metrics = publication_metrics("sdr", api=api)
+                    metrics["render_runtime"]["mpv_version"] = version
+                    errors = publication_state_errors(
+                        metrics,
+                        expected_index=0,
+                        expected_signal="sdr",
+                        expected_api=api,
+                        expected_context_generation=4,
+                    )
+                    self.assertTrue(
+                        any("mpv runtime identity" in error for error in errors),
+                        errors,
+                    )
+            with self.subTest(api=api, mpv_version=OFFICIAL_MPV_VERSION):
+                self.assertEqual(
+                    publication_state_errors(
+                        publication_metrics("sdr", api=api),
+                        expected_index=0,
+                        expected_signal="sdr",
+                        expected_api=api,
+                        expected_context_generation=4,
+                    ),
+                    (),
+                )
+
+    def test_publication_evaluation_rejects_fork_mpv_for_each_api(self):
+        for api in ("opengl", "gpu-next"):
+            with self.subTest(api=api):
+                final = publication_metrics("hdr", api=api)
+                final["render_runtime"]["mpv_version"] = "mpv v0.41.0-dev-g97179bce7"
+                result, errors = evaluate_publication_validation(
+                    active_api=api,
+                    session_status="active",
+                    expected_api=api,
+                    final=final,
+                    step_statuses=("PASS",) * 4,
+                    state_sequence=(
+                        (0, "sdr", "PASS"),
+                        (1, "hdr", "PASS"),
+                        (0, "sdr", "PASS"),
+                        (1, "hdr", "PASS"),
+                    ),
+                    failure_reason=None,
+                    isolation_failures=(),
+                )
+                self.assertEqual(result, "FAIL")
+                self.assertTrue(any("mpv runtime identity" in error for error in errors), errors)
+
+    def test_legacy_opengl_name_is_not_a_gpu_next_active_api(self):
+        kwargs = dict(
+            session_status="active",
+            hwdec="vaapi-copy",
+            step_statuses=("PASS",),
+            fbo_drops=0,
+            decoder_drops=0,
+            vo_drops=0,
+            rss_growth_kib=0,
+            process_vram_growth_kib=0,
+            process_vram_measured=True,
+            gl_errors=0,
+            fbo_failures=0,
         )
+        self.assertEqual(evaluate_validation(active_api="gpu-next", **kwargs)[0], "PASS")
+        for api in ("opengl", "opengl-next", None):
+            with self.subTest(active_api=api):
+                self.assertEqual(
+                    evaluate_validation(active_api=api, **kwargs),
+                    ("FAIL", ("GPU Next was not the active renderer",)),
+                )
 
     def test_missing_actual_texture_getter_is_unavailable_not_intended_state(self):
         class FakeTexture:
@@ -802,15 +886,7 @@ class PublicationEvidenceTests(unittest.TestCase):
         official_runtime["libmpv_path"] = "/app/lib/libmpv.so.2.7.0"
         official_runtime["mpv_version"] = "mpv v0.42.0-dev-g9880c3f7a"
         self.assertEqual(
-            publication_runtime_errors(
-                official_runtime, is_flatpak_context=True, expected_api="gpu-next"
-            ),
-            (),
-        )
-        self.assertEqual(
-            publication_runtime_errors(
-                official_runtime, is_flatpak_context=True, expected_api="opengl"
-            ),
+            publication_runtime_errors(official_runtime, is_flatpak_context=True),
             (),
         )
 
@@ -941,8 +1017,8 @@ class PublicationEvidenceTests(unittest.TestCase):
             session.step_results = []
             session.started_at = time.monotonic()
             session._metrics_snapshot = lambda: publication_metrics("hdr")
-            session._renderer_facts = lambda: ("opengl-next", "active")
-            session._expected_active_api = lambda: "opengl-next"
+            session._renderer_facts = lambda: ("gpu-next", "active")
+            session._expected_active_api = lambda: "gpu-next"
             report_path, _ = session._write_publication_report("offline probe")
             report = report_path.read_text(encoding="utf-8")
             self.assertIn("Compositor surface submission: unverified (GDK texture publication only)", report)
@@ -952,9 +1028,9 @@ class PublicationEvidenceTests(unittest.TestCase):
     def test_publication_evaluation_rejects_backend_fallback_and_runtime_drift(self):
         final = publication_metrics("hdr")
         result, errors = evaluate_publication_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
-            expected_api="opengl-next",
+            expected_api="gpu-next",
             final=final,
             step_statuses=("PASS",) * 4,
             state_sequence=(
@@ -971,7 +1047,7 @@ class PublicationEvidenceTests(unittest.TestCase):
         result, errors = evaluate_publication_validation(
             active_api="opengl",
             session_status="startup-fallback",
-            expected_api="opengl-next",
+            expected_api="gpu-next",
             final=final,
             step_statuses=("PASS", "FAIL"),
             state_sequence=((0, "sdr", "PASS"),),
@@ -1527,8 +1603,8 @@ class TestPublicationFboPixelValidationPipeline(unittest.TestCase):
             timeout_seconds=60,
             report_dir=Path("/tmp/test_reports"),
         )
-        session._renderer_facts = lambda: ("opengl-next", "active")
-        session._expected_active_api = lambda: "opengl-next"
+        session._renderer_facts = lambda: ("gpu-next", "active")
+        session._expected_active_api = lambda: "gpu-next"
         session.started_at = time.monotonic()
         session.finished = False
         session.step_index = 0
@@ -1759,9 +1835,9 @@ class TestPublicationFboPixelValidationPipeline(unittest.TestCase):
 
         # evaluate_publication_validation must force overall FAIL when status != PASS
         res, errors = evaluate_publication_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
-            expected_api="opengl-next",
+            expected_api="gpu-next",
             final={},
             step_statuses=("PASS", "PASS", "PASS", "PASS"),
             state_sequence=((0, "sdr", "PASS"), (1, "hdr", "PASS"), (0, "sdr", "PASS"), (1, "hdr", "PASS")),
@@ -1806,9 +1882,9 @@ class TestPublicationFboPixelValidationPipeline(unittest.TestCase):
 
         # evaluate_publication_validation must fail
         res, errors = evaluate_publication_validation(
-            active_api="opengl-next",
+            active_api="gpu-next",
             session_status="active",
-            expected_api="opengl-next",
+            expected_api="gpu-next",
             final={},
             step_statuses=("PASS", "PASS", "PASS", "PASS"),
             state_sequence=((0, "sdr", "PASS"), (1, "hdr", "PASS"), (0, "sdr", "PASS"), (1, "hdr", "PASS")),
